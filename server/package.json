@@ -1,14 +1,26 @@
 {
-  "name": "server",
+  "name": "curanova-server",
   "version": "1.0.0",
-  "main": "index.js",
+  "private": true,
+  "type": "module",
+  "description": "CuraNova Healthcare Platform Backend API",
+  "main": "dist/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "curanova",
+    "healthcare",
+    "backend",
+    "express",
+    "mongodb"
+  ],
+  "author": "CuraNova",
   "license": "ISC",
-  "description": "",
   "dependencies": {
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
@@ -17,6 +29,7 @@
     "helmet": "^9.0.0",
     "jose": "^6.3.1",
     "mongodb": "^7.10.1",
+    "mongoose": "^9.13.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {

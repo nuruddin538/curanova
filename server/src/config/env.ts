@@ -1,0 +1,41 @@
+import "dotenv/config";
+import { z } from "zod";
+
+const envSchema = z.object({
+  NODE_ENV: z
+    .enum(["development", "production", "test"])
+    .default("development"),
+
+  PORT: z.coerce.number().default(5000),
+
+  CLIENT_URL: z.string().url(),
+
+  MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
+
+  DB_NAME: z.string().min(1, "DB_NAME is required"),
+
+  BETTER_AUTH_URL: z.string().url().optional(),
+
+  BETTER_AUTH_SECRET: z.string().optional(),
+
+  GEMINI_API_KEY: z.string().optional(),
+
+  IMGBB_API_KEY: z.string().optional(),
+
+  SSL_STORE_ID: z.string().optional(),
+
+  SSL_STORE_PASSWORD: z.string().optional(),
+});
+
+const result = envSchema.safeParse(process.env);
+
+if (!result.success) {
+  console.error("Invalid environment variables:", z.treeifyError(result.error));
+
+  process.exit(1);
+}
+
+// Export environment variables
+export const env = result.data;
+
+export type Env = z.infer<typeof envSchema>;
