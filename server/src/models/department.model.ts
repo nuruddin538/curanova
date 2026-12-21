@@ -72,10 +72,6 @@ departmentSchema.index({
   sortOrder: 1,
 });
 
-departmentSchema.index({
-  slug: 1,
-});
-
 // Prevent model recompilation
 const Department =
   models.Department || model<IDepartment>("Department", departmentSchema);
