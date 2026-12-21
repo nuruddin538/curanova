@@ -14,7 +14,7 @@ const envSchema = z.object({
 
   DB_NAME: z.string().min(1, "DB_NAME is required"),
 
-  BETTER_AUTH_URL: z.string().url().optional(),
+  BETTER_AUTH_URL: z.string().url(),
 
   BETTER_AUTH_SECRET: z.string().optional(),
 

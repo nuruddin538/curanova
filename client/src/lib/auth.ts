@@ -15,6 +15,9 @@ if (!secret || secret.length < 32) {
   throw new Error("BETTER_AUTH_SECRET must be at least 32 characters.");
 }
 
+const googleClientId = process.env.GOOGLE_CLIENT_ID;
+const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+
 export const auth = betterAuth({
   appName: "CuraNova",
 
@@ -22,7 +25,12 @@ export const auth = betterAuth({
 
   secret,
 
-  trustedOrigins: [baseURL],
+  trustedOrigins: [
+    baseURL,
+    ...(process.env.NEXT_PUBLIC_APP_URL
+      ? [process.env.NEXT_PUBLIC_APP_URL]
+      : []),
+  ],
 
   database: mongodbAdapter(db, {
     client: mongoClient,
@@ -32,6 +40,17 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 6,
   },
+
+  ...(googleClientId && googleClientSecret
+    ? {
+        socialProviders: {
+          google: {
+            clientId: googleClientId,
+            clientSecret: googleClientSecret,
+          },
+        },
+      }
+    : {}),
 
   user: {
     additionalFields: {

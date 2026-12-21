@@ -16,11 +16,15 @@ declare global {
   var curanovaMongoClient: MongoClient | undefined;
 }
 
-const client = globalThis.curanovaMongoClient ?? new MongoClient(uri);
+const client =
+  globalThis.curanovaMongoClient ??
+  new MongoClient(uri, {
+    maxPoolSize: 10,
+  });
 
 if (process.env.NODE_ENV !== "production") {
   globalThis.curanovaMongoClient = client;
 }
 
 export const mongoClient = client;
-export const db = client.db(dbName);
+export const db = mongoClient.db(dbName);
