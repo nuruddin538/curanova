@@ -7,6 +7,7 @@ import express, {
 import cors from "cors";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
+import authRoutes from "./modules/auth/auth.routes.js";
 
 import { env } from "./config/env.js";
 
@@ -51,6 +52,8 @@ app.get("/", (_req: Request, res: Response) => {
     version: "1.0.0",
   });
 });
+
+app.use("/api/v1/auth", authRoutes);
 
 // Health check route
 app.get("/api/v1/health", (_req: Request, res: Response) => {
