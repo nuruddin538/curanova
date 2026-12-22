@@ -94,7 +94,7 @@ export default function AdminDashboardShell({
         {/* Brand */}
         <div className="flex h-[72px] shrink-0 items-center justify-between border-b border-[#EAF0ED] px-4 sm:h-[76px] sm:px-6">
           <Link
-            href="/dashboard/admin"
+            href="/"
             onClick={closeSidebar}
             className="flex min-w-0 items-center gap-3"
           >
