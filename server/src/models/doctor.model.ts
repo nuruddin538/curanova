@@ -1,34 +1,29 @@
-import { model, models, Schema, Types, type HydratedDocument } from "mongoose";
+import mongoose, { Schema, Types, type HydratedDocument } from "mongoose";
 
 import {
   DOCTOR_VERIFICATION_STATUS,
   CONSULTATION_MODE,
 } from "../config/constants.js";
 
-// Qualification interface
 export interface IQualification {
   degree: string;
   institution: string;
   passingYear?: number;
 }
 
-// Verification document interface
 export interface IVerificationDocument {
   documentType: string;
   documentUrl: string;
   uploadedAt: Date;
 }
 
-// Consultation fee interface
 export interface IConsultationFees {
   online: number;
   inPerson: number;
 }
 
-// Doctor interface
 export interface IDoctor {
   userId: Types.ObjectId;
-
   departmentIds: Types.ObjectId[];
   clinicIds: Types.ObjectId[];
 
@@ -37,15 +32,14 @@ export interface IDoctor {
 
   licenseNumber: string;
   licenseCountry: string;
-
   experienceYears: number;
-  consultationFees: IConsultationFees;
 
+  consultationFees: IConsultationFees;
   consultationModes: ("online" | "in-person")[];
 
   languages: string[];
-
   verificationDocuments: IVerificationDocument[];
+
   verificationStatus: "pending" | "approved" | "rejected";
 
   reviewedBy?: Types.ObjectId;
@@ -54,51 +48,57 @@ export interface IDoctor {
 
   averageRating: number;
   totalReviews: number;
-
   isAcceptingPatients: boolean;
+
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export type DoctorDocument = HydratedDocument<IDoctor>;
 
-// Qualification Schema
 const qualificationSchema = new Schema<IQualification>(
   {
     degree: {
       type: String,
       required: true,
       trim: true,
+      maxlength: 150,
     },
 
     institution: {
       type: String,
       required: true,
       trim: true,
+      maxlength: 200,
     },
 
     passingYear: {
       type: Number,
       min: 1950,
       max: 2100,
+      validate: {
+        validator: (value: number) => Number.isInteger(value),
+        message: "Passing year must be an integer.",
+      },
     },
   },
-  {
-    _id: false,
-  }
+  { _id: false }
 );
 
-// Verification Document Schema
 const verificationDocumentSchema = new Schema<IVerificationDocument>(
   {
     documentType: {
       type: String,
       required: true,
       trim: true,
+      maxlength: 100,
     },
 
     documentUrl: {
       type: String,
       required: true,
       trim: true,
+      maxlength: 2048,
     },
 
     uploadedAt: {
@@ -106,36 +106,36 @@ const verificationDocumentSchema = new Schema<IVerificationDocument>(
       default: Date.now,
     },
   },
-  {
-    _id: false,
-  }
+  { _id: false }
 );
 
-// Doctor Schema
 const doctorSchema = new Schema<IDoctor>(
   {
-    // Reference to Mongoose User Profile
     userId: {
       type: Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      unique: true,
     },
 
-    // References to Department and Clinic models
-    departmentIds: [
-      {
-        type: Schema.Types.ObjectId,
-        ref: "Department",
-      },
-    ],
+    departmentIds: {
+      type: [
+        {
+          type: Schema.Types.ObjectId,
+          ref: "Department",
+        },
+      ],
+      default: [],
+    },
 
-    clinicIds: [
-      {
-        type: Schema.Types.ObjectId,
-        ref: "Clinic",
-      },
-    ],
+    clinicIds: {
+      type: [
+        {
+          type: Schema.Types.ObjectId,
+          ref: "Clinic",
+        },
+      ],
+      default: [],
+    },
 
     professionalTitle: {
       type: String,
@@ -149,15 +149,16 @@ const doctorSchema = new Schema<IDoctor>(
       required: true,
       validate: {
         validator: (value: IQualification[]) => value.length > 0,
-        message: "At least one qualification is required",
+        message: "At least one qualification is required.",
       },
     },
 
     licenseNumber: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
+      uppercase: true,
+      maxlength: 100,
     },
 
     licenseCountry: {
@@ -165,6 +166,7 @@ const doctorSchema = new Schema<IDoctor>(
       required: true,
       trim: true,
       default: "Bangladesh",
+      maxlength: 100,
     },
 
     experienceYears: {
@@ -172,6 +174,10 @@ const doctorSchema = new Schema<IDoctor>(
       required: true,
       min: 0,
       max: 80,
+      validate: {
+        validator: (value: number) => Number.isInteger(value),
+        message: "Experience years must be an integer.",
+      },
     },
 
     consultationFees: {
@@ -198,7 +204,7 @@ const doctorSchema = new Schema<IDoctor>(
       required: true,
       validate: {
         validator: (value: string[]) => value.length > 0,
-        message: "At least one consultation mode is required",
+        message: "At least one consultation mode is required.",
       },
     },
 
@@ -206,8 +212,10 @@ const doctorSchema = new Schema<IDoctor>(
       type: [String],
       default: ["English"],
       validate: {
-        validator: (value: string[]) => value.length > 0,
-        message: "At least one language is required",
+        validator: (value: string[]) =>
+          value.length > 0 &&
+          value.every((language) => language.trim().length > 0),
+        message: "At least one valid language is required.",
       },
     },
 
@@ -216,7 +224,6 @@ const doctorSchema = new Schema<IDoctor>(
       default: [],
     },
 
-    // Only the admin verification process should approve a doctor
     verificationStatus: {
       type: String,
       enum: Object.values(DOCTOR_VERIFICATION_STATUS),
@@ -250,11 +257,15 @@ const doctorSchema = new Schema<IDoctor>(
       type: Number,
       default: 0,
       min: 0,
+      validate: {
+        validator: (value: number) => Number.isInteger(value),
+        message: "Total reviews must be an integer.",
+      },
     },
 
     isAcceptingPatients: {
       type: Boolean,
-      default: true,
+      default: false,
     },
   },
   {
@@ -264,22 +275,48 @@ const doctorSchema = new Schema<IDoctor>(
   }
 );
 
-// Query indexes
+doctorSchema.index(
+  { userId: 1 },
+  {
+    unique: true,
+    name: "unique_doctor_user",
+  }
+);
+
+doctorSchema.index(
+  { licenseCountry: 1, licenseNumber: 1 },
+  {
+    unique: true,
+    name: "unique_medical_license",
+  }
+);
+
 doctorSchema.index({
   verificationStatus: 1,
   departmentIds: 1,
 });
 
 doctorSchema.index({
+  verificationStatus: 1,
+  isAcceptingPatients: 1,
   averageRating: -1,
 });
 
 doctorSchema.index({
-  isAcceptingPatients: 1,
+  "consultationFees.online": 1,
   verificationStatus: 1,
 });
 
-// Prevent model recompilation
-const Doctor = models.Doctor || model<IDoctor>("Doctor", doctorSchema);
+doctorSchema.index({
+  "consultationFees.inPerson": 1,
+  verificationStatus: 1,
+});
+
+const ExistingDoctorModel = mongoose.models.Doctor as
+  | mongoose.Model<IDoctor>
+  | undefined;
+
+const Doctor: mongoose.Model<IDoctor> =
+  ExistingDoctorModel ?? mongoose.model<IDoctor>("Doctor", doctorSchema);
 
 export default Doctor;

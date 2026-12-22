@@ -1,6 +1,15 @@
-import { model, models, Schema, type HydratedDocument } from "mongoose";
+import {
+  model,
+  models,
+  Schema,
+  type HydratedDocument,
+  type Model,
+} from "mongoose";
 
-// Clinic address interface
+// ============================================
+// TYPES
+// ============================================
+
 export interface IClinicAddress {
   street: string;
   area?: string;
@@ -10,14 +19,12 @@ export interface IClinicAddress {
   country: string;
 }
 
-// Clinic contact interface
 export interface IClinicContact {
   phone: string;
   email?: string;
   website?: string;
 }
 
-// Opening hours interface
 export interface IOpeningHours {
   day:
     | "monday"
@@ -33,7 +40,6 @@ export interface IOpeningHours {
   closeTime?: string;
 }
 
-// Clinic interface
 export interface IClinic {
   name: string;
   slug: string;
@@ -55,39 +61,56 @@ export interface IClinic {
   rejectionReason?: string;
 
   isActive: boolean;
+
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export type ClinicDocument = HydratedDocument<IClinic>;
 
-// Address Schema
+// ============================================
+// REGEX
+// ============================================
+
+const TIME_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+// ============================================
+// ADDRESS SCHEMA
+// ============================================
+
 const clinicAddressSchema = new Schema<IClinicAddress>(
   {
     street: {
       type: String,
       required: true,
       trim: true,
+      maxlength: 200,
     },
 
     area: {
       type: String,
       trim: true,
+      maxlength: 150,
     },
 
     city: {
       type: String,
       required: true,
       trim: true,
+      maxlength: 100,
     },
 
     district: {
       type: String,
       required: true,
       trim: true,
+      maxlength: 100,
     },
 
     postalCode: {
       type: String,
       trim: true,
+      maxlength: 20,
     },
 
     country: {
@@ -95,6 +118,7 @@ const clinicAddressSchema = new Schema<IClinicAddress>(
       required: true,
       trim: true,
       default: "Bangladesh",
+      maxlength: 100,
     },
   },
   {
@@ -102,24 +126,30 @@ const clinicAddressSchema = new Schema<IClinicAddress>(
   }
 );
 
-// Contact Schema
+// ============================================
+// CONTACT SCHEMA
+// ============================================
+
 const clinicContactSchema = new Schema<IClinicContact>(
   {
     phone: {
       type: String,
       required: true,
       trim: true,
+      maxlength: 20,
     },
 
     email: {
       type: String,
       trim: true,
       lowercase: true,
+      maxlength: 254,
     },
 
     website: {
       type: String,
       trim: true,
+      maxlength: 2048,
     },
   },
   {
@@ -127,7 +157,10 @@ const clinicContactSchema = new Schema<IClinicContact>(
   }
 );
 
-// Opening Hours Schema
+// ============================================
+// OPENING HOURS SCHEMA
+// ============================================
+
 const openingHoursSchema = new Schema<IOpeningHours>(
   {
     day: {
@@ -153,13 +186,13 @@ const openingHoursSchema = new Schema<IOpeningHours>(
     openTime: {
       type: String,
       trim: true,
-      match: /^([01]\d|2[0-3]):[0-5]\d$/,
+      match: [TIME_REGEX, "Opening time must be in HH:mm format."],
     },
 
     closeTime: {
       type: String,
       trim: true,
-      match: /^([01]\d|2[0-3]):[0-5]\d$/,
+      match: [TIME_REGEX, "Closing time must be in HH:mm format."],
     },
   },
   {
@@ -167,7 +200,10 @@ const openingHoursSchema = new Schema<IOpeningHours>(
   }
 );
 
-// Clinic Schema
+// ============================================
+// CLINIC SCHEMA
+// ============================================
+
 const clinicSchema = new Schema<IClinic>(
   {
     name: {
@@ -182,7 +218,6 @@ const clinicSchema = new Schema<IClinic>(
       required: true,
       trim: true,
       lowercase: true,
-      unique: true,
       maxlength: 170,
     },
 
@@ -196,11 +231,13 @@ const clinicSchema = new Schema<IClinic>(
     logo: {
       type: String,
       trim: true,
+      maxlength: 2048,
     },
 
     coverImage: {
       type: String,
       trim: true,
+      maxlength: 2048,
     },
 
     address: {
@@ -248,6 +285,7 @@ const clinicSchema = new Schema<IClinic>(
     isActive: {
       type: Boolean,
       default: true,
+      required: true,
     },
   },
   {
@@ -257,19 +295,38 @@ const clinicSchema = new Schema<IClinic>(
   }
 );
 
-// Search and filtering indexes
+// ============================================
+// INDEXES
+// ============================================
+
+// Unique clinic slug
+clinicSchema.index(
+  { slug: 1 },
+  {
+    unique: true,
+    name: "unique_clinic_slug",
+  }
+);
+
+// Clinic search and filtering
 clinicSchema.index({
   "address.city": 1,
   verificationStatus: 1,
   isActive: 1,
 });
 
+// Text search
 clinicSchema.index({
   name: "text",
   description: "text",
 });
 
-// Prevent model recompilation
-const Clinic = models.Clinic || model<IClinic>("Clinic", clinicSchema);
+// ============================================
+// MODEL
+// ============================================
+
+const Clinic: Model<IClinic> =
+  (models.Clinic as Model<IClinic> | undefined) ??
+  model<IClinic>("Clinic", clinicSchema);
 
 export default Clinic;

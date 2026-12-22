@@ -1,29 +1,30 @@
-import { model, models, Schema, type HydratedDocument } from "mongoose";
+import mongoose, { Schema, type HydratedDocument } from "mongoose";
 
 import { USER_ROLES, ACCOUNT_STATUS } from "../config/constants.js";
 
-// User Profile Interface
 export interface IUser {
   authUserId: string;
+
   role: "admin" | "doctor" | "operator" | "patient";
+
   status: "active" | "inactive" | "suspended" | "deleted";
+
   phoneNumber?: string;
   bio?: string;
   avatarUrl?: string;
+
+  createdAt: Date;
+  updatedAt: Date;
 }
 
-// Mongoose Document Type
 export type UserDocument = HydratedDocument<IUser>;
 
-// User Schema
 const userSchema = new Schema<IUser>(
   {
     authUserId: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
-      index: true,
     },
 
     role: {
@@ -43,6 +44,7 @@ const userSchema = new Schema<IUser>(
     phoneNumber: {
       type: String,
       trim: true,
+      maxlength: 20,
     },
 
     bio: {
@@ -54,6 +56,7 @@ const userSchema = new Schema<IUser>(
     avatarUrl: {
       type: String,
       trim: true,
+      maxlength: 2048,
     },
   },
   {
@@ -63,10 +66,26 @@ const userSchema = new Schema<IUser>(
   }
 );
 
-// Database Indexes
-userSchema.index({ role: 1, status: 1 });
+userSchema.index(
+  { authUserId: 1 },
+  {
+    unique: true,
+    name: "unique_auth_user_id",
+  }
+);
 
-// Prevent model recompilation
-const User = models.User || model<IUser>("User", userSchema);
+userSchema.index(
+  { role: 1, status: 1 },
+  {
+    name: "role_status_index",
+  }
+);
+
+const ExistingUserModel = mongoose.models.User as
+  | mongoose.Model<IUser>
+  | undefined;
+
+const User: mongoose.Model<IUser> =
+  ExistingUserModel ?? mongoose.model<IUser>("User", userSchema);
 
 export default User;
