@@ -1,78 +1,107 @@
-import { Types, type ClientSession, type HydratedDocument } from "mongoose";
+import { Types, type ClientSession } from "mongoose";
 
-import Slot, { type ISlot } from "../../models/slot.model.js";
+import Slot, { type SlotDocument } from "../../models/slot.model.js";
 
-export type SlotDocument = HydratedDocument<ISlot>;
+// ============================================
+// Input Types
+// ============================================
+
+interface ReserveSlotInput {
+  slotId: string;
+  doctorId: string;
+  appointmentId: string;
+  session?: ClientSession;
+}
+
+interface ReleaseSlotInput {
+  slotId: string;
+  appointmentId: string;
+  session?: ClientSession;
+}
+
+// ============================================
+// ObjectId Validation
+// ============================================
+
+const validateObjectId = (value: string, fieldName: string): Types.ObjectId => {
+  if (!Types.ObjectId.isValid(value)) {
+    throw new Error(`Invalid ${fieldName}.`);
+  }
+
+  return new Types.ObjectId(value);
+};
+
+// ============================================
+// Reserve Slot
+// ============================================
 
 /**
  * Atomically reserve an available slot.
+ *
+ * Only one request can successfully change an
+ * available slot into a booked slot.
  */
 export const reserveSlot = async ({
   slotId,
   doctorId,
   appointmentId,
   session,
-}: {
-  slotId: string;
-  doctorId: string;
-  appointmentId: string;
-  session?: ClientSession;
-}): Promise<SlotDocument | null> => {
-  if (
-    !Types.ObjectId.isValid(slotId) ||
-    !Types.ObjectId.isValid(doctorId) ||
-    !Types.ObjectId.isValid(appointmentId)
-  ) {
-    throw new Error("Invalid slot, doctor, or appointment ID.");
-  }
+}: ReserveSlotInput): Promise<SlotDocument | null> => {
+  const slotObjectId = validateObjectId(slotId, "slot ID");
 
-  const slot = await Slot.findOneAndUpdate(
+  const doctorObjectId = validateObjectId(doctorId, "doctor ID");
+
+  const appointmentObjectId = validateObjectId(appointmentId, "appointment ID");
+
+  const reservedSlot = await Slot.findOneAndUpdate(
     {
-      _id: new Types.ObjectId(slotId),
-      doctorId: new Types.ObjectId(doctorId),
+      _id: slotObjectId,
+      doctorId: doctorObjectId,
       status: "available",
       isActive: true,
     },
     {
       $set: {
         status: "booked",
-        appointmentId: new Types.ObjectId(appointmentId),
+        appointmentId: appointmentObjectId,
       },
     },
     {
-      new: true,
+      returnDocument: "after",
+      includeResultMetadata: false,
       runValidators: true,
       ...(session ? { session } : {}),
     }
   ).exec();
 
-  return slot;
+  return reservedSlot;
 };
+
+// ============================================
+// Release Slot
+// ============================================
 
 /**
  * Release a reserved slot.
+ *
+ * A slot can only be released by the appointment
+ * that currently owns the reservation.
  */
 export const releaseSlot = async ({
   slotId,
   appointmentId,
   session,
-}: {
-  slotId: string;
-  appointmentId: string;
-  session?: ClientSession;
-}): Promise<SlotDocument | null> => {
-  if (
-    !Types.ObjectId.isValid(slotId) ||
-    !Types.ObjectId.isValid(appointmentId)
-  ) {
-    throw new Error("Invalid slot or appointment ID.");
-  }
+}: ReleaseSlotInput): Promise<SlotDocument | null> => {
+  const slotObjectId = validateObjectId(slotId, "slot ID");
 
-  const slot = await Slot.findOneAndUpdate(
+  const appointmentObjectId = validateObjectId(appointmentId, "appointment ID");
+
+  const releasedSlot = await Slot.findOneAndUpdate(
     {
-      _id: new Types.ObjectId(slotId),
-      appointmentId: new Types.ObjectId(appointmentId),
+      _id: slotObjectId,
+      appointmentId: appointmentObjectId,
       status: "booked",
+      isActive: true,
     },
     {
       $set: {
@@ -83,11 +112,12 @@ export const releaseSlot = async ({
       },
     },
     {
-      new: true,
+      returnDocument: "after",
+      includeResultMetadata: false,
       runValidators: true,
       ...(session ? { session } : {}),
     }
   ).exec();
 
-  return slot;
+  return releasedSlot;
 };

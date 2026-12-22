@@ -1,6 +1,16 @@
-import { model, models, Schema, Types, type HydratedDocument } from "mongoose";
+import {
+  model,
+  models,
+  Schema,
+  Types,
+  type HydratedDocument,
+  type Model,
+} from "mongoose";
 
-// Appointment status
+// ============================================
+// Appointment Status
+// ============================================
+
 export const APPOINTMENT_STATUS = {
   PENDING: "pending",
   CONFIRMED: "confirmed",
@@ -14,7 +24,10 @@ export const APPOINTMENT_STATUS = {
 export type AppointmentStatus =
   (typeof APPOINTMENT_STATUS)[keyof typeof APPOINTMENT_STATUS];
 
-// Payment status
+// ============================================
+// Payment Status
+// ============================================
+
 export const APPOINTMENT_PAYMENT_STATUS = {
   UNPAID: "unpaid",
   PENDING: "pending",
@@ -26,7 +39,10 @@ export const APPOINTMENT_PAYMENT_STATUS = {
 export type AppointmentPaymentStatus =
   (typeof APPOINTMENT_PAYMENT_STATUS)[keyof typeof APPOINTMENT_PAYMENT_STATUS];
 
-// Consultation mode
+// ============================================
+// Consultation Mode
+// ============================================
+
 export const APPOINTMENT_CONSULTATION_MODE = {
   ONLINE: "online",
   IN_PERSON: "in-person",
@@ -35,7 +51,10 @@ export const APPOINTMENT_CONSULTATION_MODE = {
 export type AppointmentConsultationMode =
   (typeof APPOINTMENT_CONSULTATION_MODE)[keyof typeof APPOINTMENT_CONSULTATION_MODE];
 
-// Appointment interface
+// ============================================
+// Appointment Interface
+// ============================================
+
 export interface IAppointment {
   bookingReference: string;
 
@@ -68,44 +87,43 @@ export interface IAppointment {
   startedAt?: Date;
   completedAt?: Date;
 
-  createdAt?: Date;
-  updatedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export type AppointmentDocument = HydratedDocument<IAppointment>;
 
+// ============================================
 // Appointment Schema
+// ============================================
+
 const appointmentSchema = new Schema<IAppointment>(
   {
     bookingReference: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
       uppercase: true,
+      maxlength: 50,
     },
 
-    // Patient reference
     patientId: {
       type: Schema.Types.ObjectId,
       ref: "User",
       required: true,
     },
 
-    // Doctor reference
     doctorId: {
       type: Schema.Types.ObjectId,
       ref: "Doctor",
       required: true,
     },
 
-    // Clinic reference (optional)
     clinicId: {
       type: Schema.Types.ObjectId,
       ref: "Clinic",
     },
 
-    // Consultation slot reference
     slotId: {
       type: Schema.Types.ObjectId,
       ref: "Slot",
@@ -158,6 +176,7 @@ const appointmentSchema = new Schema<IAppointment>(
     transactionId: {
       type: String,
       trim: true,
+      maxlength: 150,
     },
 
     symptoms: {
@@ -206,38 +225,73 @@ const appointmentSchema = new Schema<IAppointment>(
   }
 );
 
+// ============================================
+// Database Indexes
+// ============================================
+
+// Unique booking reference
+appointmentSchema.index(
+  { bookingReference: 1 },
+  {
+    unique: true,
+    name: "unique_appointment_booking_reference",
+  }
+);
+
 // Patient appointment history
-appointmentSchema.index({
-  patientId: 1,
-  appointmentDate: -1,
-});
+appointmentSchema.index(
+  { patientId: 1, appointmentDate: -1 },
+  {
+    name: "patient_appointment_history_index",
+  }
+);
 
 // Doctor appointment schedule
-appointmentSchema.index({
-  doctorId: 1,
-  appointmentDate: 1,
-  status: 1,
-});
+appointmentSchema.index(
+  { doctorId: 1, appointmentDate: 1, status: 1 },
+  {
+    name: "doctor_appointment_schedule_index",
+  }
+);
 
 // Clinic appointment lookup
-appointmentSchema.index({
-  clinicId: 1,
-  appointmentDate: 1,
-});
+appointmentSchema.index(
+  { clinicId: 1, appointmentDate: 1 },
+  {
+    name: "clinic_appointment_lookup_index",
+  }
+);
 
-// Slot lookup
-appointmentSchema.index({
-  slotId: 1,
-  status: 1,
-});
+// Prevent multiple active appointments for the same slot
+appointmentSchema.index(
+  { slotId: 1 },
+  {
+    unique: true,
+    name: "unique_active_appointment_per_slot",
+    partialFilterExpression: {
+      status: {
+        $in: [
+          APPOINTMENT_STATUS.PENDING,
+          APPOINTMENT_STATUS.CONFIRMED,
+          APPOINTMENT_STATUS.IN_PROGRESS,
+        ],
+      },
+    },
+  }
+);
 
 // Payment history lookup
-appointmentSchema.index({
-  paymentStatus: 1,
-  createdAt: -1,
-});
+appointmentSchema.index(
+  { paymentStatus: 1, createdAt: -1 },
+  {
+    name: "appointment_payment_history_index",
+  }
+);
 
-// Prevent model recompilation
+// ============================================
+// Prevent Model Recompilation
+// ============================================
+
 const Appointment =
   models.Appointment || model<IAppointment>("Appointment", appointmentSchema);
 

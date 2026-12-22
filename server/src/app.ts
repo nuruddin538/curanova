@@ -7,7 +7,9 @@ import express, {
 import cors from "cors";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
+
 import authRoutes from "./modules/auth/auth.routes.js";
+import doctorApplicationRoutes from "./routes/doctor-application.routes.js";
 
 import { env } from "./config/env.js";
 
@@ -53,7 +55,11 @@ app.get("/", (_req: Request, res: Response) => {
   });
 });
 
+// Authentication routes
 app.use("/api/v1/auth", authRoutes);
+
+// Doctor / Operator application routes
+app.use("/api/v1/doctor-applications", doctorApplicationRoutes);
 
 // Health check route
 app.get("/api/v1/health", (_req: Request, res: Response) => {

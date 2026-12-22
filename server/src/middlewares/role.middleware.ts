@@ -1,18 +1,17 @@
 import type { RequestHandler } from "express";
 
-const ROLES = {
-  ADMIN: "admin",
-  OPERATOR: "operator",
-  DOCTOR: "doctor",
-  PATIENT: "patient",
-} as const;
+import { USER_ROLES, type UserRole } from "../config/constants.js";
 
-type UserRole = (typeof ROLES)[keyof typeof ROLES];
+export const ROLES = USER_ROLES;
 
 export const authorize = (...allowedRoles: UserRole[]): RequestHandler => {
   return (_req, res, next) => {
     const user = res.locals.authUser as
-      | { id: string; email: string; role: string }
+      | {
+          id: string;
+          email: string;
+          role: string;
+        }
       | undefined;
 
     if (!user) {
@@ -34,5 +33,3 @@ export const authorize = (...allowedRoles: UserRole[]): RequestHandler => {
     next();
   };
 };
-
-export { ROLES };

@@ -8,6 +8,8 @@ export interface IDepartment {
   image?: string;
   isActive: boolean;
   sortOrder: number;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export type DepartmentDocument = HydratedDocument<IDepartment>;
@@ -18,7 +20,6 @@ const departmentSchema = new Schema<IDepartment>(
       type: String,
       required: true,
       trim: true,
-      unique: true,
       maxlength: 100,
     },
 
@@ -27,7 +28,6 @@ const departmentSchema = new Schema<IDepartment>(
       required: true,
       trim: true,
       lowercase: true,
-      unique: true,
       maxlength: 120,
     },
 
@@ -41,22 +41,29 @@ const departmentSchema = new Schema<IDepartment>(
     icon: {
       type: String,
       trim: true,
+      maxlength: 100,
     },
 
     image: {
       type: String,
       trim: true,
+      maxlength: 2048,
     },
 
     isActive: {
       type: Boolean,
       default: true,
+      required: true,
     },
 
     sortOrder: {
       type: Number,
       default: 0,
       min: 0,
+      validate: {
+        validator: Number.isInteger,
+        message: "Sort order must be an integer.",
+      },
     },
   },
   {
@@ -66,11 +73,22 @@ const departmentSchema = new Schema<IDepartment>(
   }
 );
 
-// Search and filtering indexes
-departmentSchema.index({
-  isActive: 1,
-  sortOrder: 1,
-});
+// Unique indexes
+departmentSchema.index(
+  { name: 1 },
+  { unique: true, name: "unique_department_name" }
+);
+
+departmentSchema.index(
+  { slug: 1 },
+  { unique: true, name: "unique_department_slug" }
+);
+
+// Search and filtering index
+departmentSchema.index(
+  { isActive: 1, sortOrder: 1 },
+  { name: "department_active_sort_index" }
+);
 
 // Prevent model recompilation
 const Department =

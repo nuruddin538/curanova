@@ -1,41 +1,56 @@
-import { model, models, Schema, Types, type Model } from "mongoose";
+import mongoose, {
+  Schema,
+  Types,
+  type HydratedDocument,
+  type Model,
+} from "mongoose";
 
-// Slot interface
+export const SLOT_STATUS = {
+  AVAILABLE: "available",
+  BOOKED: "booked",
+  BLOCKED: "blocked",
+} as const;
+
+export type SlotStatus = (typeof SLOT_STATUS)[keyof typeof SLOT_STATUS];
+
+export const SLOT_CONSULTATION_MODE = {
+  ONLINE: "online",
+  IN_PERSON: "in-person",
+} as const;
+
+export type SlotConsultationMode =
+  (typeof SLOT_CONSULTATION_MODE)[keyof typeof SLOT_CONSULTATION_MODE];
+
 export interface ISlot {
   doctorId: Types.ObjectId;
   clinicId?: Types.ObjectId;
-
   date: Date;
   startTime: string;
   endTime: string;
-
   consultationFee: number;
-  consultationMode: "online" | "in-person";
-
-  status: "available" | "booked" | "blocked";
-
+  consultationMode: SlotConsultationMode;
+  status: SlotStatus;
   appointmentId?: Types.ObjectId;
-
   isActive: boolean;
-
-  createdAt?: Date;
-  updatedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
-// Slot schema
+export type SlotDocument = HydratedDocument<ISlot>;
+
+const TIME_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
 const slotSchema = new Schema<ISlot>(
   {
     doctorId: {
       type: Schema.Types.ObjectId,
       ref: "Doctor",
       required: true,
-      index: true,
     },
 
     clinicId: {
       type: Schema.Types.ObjectId,
       ref: "Clinic",
-      required: false,
     },
 
     date: {
@@ -47,65 +62,63 @@ const slotSchema = new Schema<ISlot>(
       type: String,
       required: true,
       trim: true,
+      match: [TIME_REGEX, "Start time must be in HH:mm format."],
     },
 
     endTime: {
       type: String,
       required: true,
       trim: true,
+      match: [TIME_REGEX, "End time must be in HH:mm format."],
     },
 
     consultationFee: {
       type: Number,
       required: true,
-      min: 0,
+      min: [0, "Consultation fee cannot be negative."],
     },
 
     consultationMode: {
       type: String,
-      enum: ["online", "in-person"],
+      enum: Object.values(SLOT_CONSULTATION_MODE),
       required: true,
     },
 
     status: {
       type: String,
-      enum: ["available", "booked", "blocked"],
-      default: "available",
+      enum: Object.values(SLOT_STATUS),
+      default: SLOT_STATUS.AVAILABLE,
       required: true,
     },
 
     appointmentId: {
       type: Schema.Types.ObjectId,
       ref: "Appointment",
-      required: false,
     },
 
     isActive: {
       type: Boolean,
       default: true,
+      required: true,
     },
   },
   {
     timestamps: true,
     versionKey: false,
+    collection: "slots",
   }
 );
 
-// Prevent duplicate starting times for the same doctor and date.
-// Store date normalized to the start of the day.
+// Unique doctor slot start time
 slotSchema.index(
-  {
-    doctorId: 1,
-    date: 1,
-    startTime: 1,
-  },
+  { doctorId: 1, date: 1, startTime: 1 },
   {
     unique: true,
     name: "unique_doctor_slot_start",
   }
 );
 
-// Optimize doctor slot searches
+// Doctor slot search
 slotSchema.index({
   doctorId: 1,
   date: 1,
@@ -113,15 +126,26 @@ slotSchema.index({
   isActive: 1,
 });
 
-// Optimize clinic slot searches
+// Clinic slot search
 slotSchema.index({
   clinicId: 1,
   date: 1,
   status: 1,
+  isActive: 1,
 });
 
-// Explicitly define the Mongoose Model type
+// Appointment lookup
+slotSchema.index(
+  { appointmentId: 1 },
+  {
+    sparse: true,
+    name: "slot_appointment_lookup_index",
+  }
+);
+
+// Prevent Model Recompilation
 const Slot: Model<ISlot> =
-  (models.Slot as Model<ISlot> | undefined) ?? model<ISlot>("Slot", slotSchema);
+  (mongoose.models.Slot as Model<ISlot> | undefined) ??
+  mongoose.model<ISlot>("Slot", slotSchema);
 
 export default Slot;

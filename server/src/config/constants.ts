@@ -14,8 +14,12 @@ export const USER_ROLES = {
 
 export type UserRole = (typeof USER_ROLES)[keyof typeof USER_ROLES];
 
-export const ASSIGNABLE_ROLES = [
-  USER_ROLES.PATIENT,
+// Public registration can only create patient accounts.
+// Doctor and Operator access requires admin approval.
+export const ASSIGNABLE_ROLES = [USER_ROLES.PATIENT] as const;
+
+// Roles available for doctor/clinic applications.
+export const APPLICATION_ROLES = [
   USER_ROLES.DOCTOR,
   USER_ROLES.OPERATOR,
 ] as const;
