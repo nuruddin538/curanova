@@ -13,7 +13,7 @@ import {
   Mail,
   ShieldCheck,
 } from "lucide-react";
-import { signIn } from "@/lib/auth.client";
+import { authClient, signIn } from "@/lib/auth.client";
 import AuthVisualPanel from "@/components/auth/auth-visual-panel";
 
 export default function LoginPage() {
@@ -47,9 +47,39 @@ export default function LoginPage() {
         return;
       }
 
-      router.push("/dashboard/patient");
+      // Get the authenticated user's session
+      const sessionResult = await authClient.getSession();
+
+      if (sessionResult.error || !sessionResult.data?.user) {
+        setError("Unable to retrieve your account information.");
+        return;
+      }
+
+      const user = sessionResult.data.user as {
+        role?: string;
+      };
+
+      // Redirect based on user role
+      const dashboardRoutes: Record<string, string> = {
+        admin: "/dashboard/admin",
+        doctor: "/dashboard/doctor",
+        operator: "/dashboard/operator",
+        patient: "/dashboard/patient",
+      };
+
+      const dashboardPath = dashboardRoutes[user.role ?? ""];
+
+      if (!dashboardPath) {
+        setError(
+          "Your account role is not recognized. Please contact support."
+        );
+        return;
+      }
+
+      router.replace(dashboardPath);
       router.refresh();
-    } catch {
+    } catch (error) {
+      console.error("Login error:", error);
       setError("Something went wrong. Please try again.");
     } finally {
       setLoading(false);

@@ -1,10 +1,4 @@
-import {
-  model,
-  models,
-  Schema,
-  type HydratedDocument,
-  type Model,
-} from "mongoose";
+import mongoose, { Schema, type HydratedDocument, type Model } from "mongoose";
 
 // ============================================
 // TYPES
@@ -326,7 +320,7 @@ clinicSchema.index({
 // ============================================
 
 const Clinic: Model<IClinic> =
-  (models.Clinic as Model<IClinic> | undefined) ??
-  model<IClinic>("Clinic", clinicSchema);
+  (mongoose.models.Clinic as Model<IClinic> | undefined) ??
+  mongoose.model<IClinic>("Clinic", clinicSchema);
 
 export default Clinic;

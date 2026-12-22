@@ -8,17 +8,21 @@ import cors from "cors";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 
-import authRoutes from "./modules/auth/auth.routes.js";
-import doctorApplicationRoutes from "./routes/doctor-application.routes.js";
-
+import apiRoutes from "./routes/index.js";
 import { env } from "./config/env.js";
 
 const app = express();
 
-// Security middleware
+// ============================================
+// SECURITY MIDDLEWARE
+// ============================================
+
 app.use(helmet());
 
-// CORS configuration
+// ============================================
+// CORS CONFIGURATION
+// ============================================
+
 app.use(
   cors({
     origin: env.CLIENT_URL,
@@ -28,11 +32,17 @@ app.use(
   })
 );
 
-// Body parser
+// ============================================
+// BODY PARSER
+// ============================================
+
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
-// API rate limiter
+// ============================================
+// API RATE LIMITER
+// ============================================
+
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 100,
@@ -46,7 +56,10 @@ const apiLimiter = rateLimit({
 
 app.use("/api", apiLimiter);
 
-// Root route
+// ============================================
+// ROOT ROUTE
+// ============================================
+
 app.get("/", (_req: Request, res: Response) => {
   res.status(200).json({
     success: true,
@@ -55,13 +68,16 @@ app.get("/", (_req: Request, res: Response) => {
   });
 });
 
-// Authentication routes
-app.use("/api/v1/auth", authRoutes);
+// ============================================
+// API V1 ROUTES
+// ============================================
 
-// Doctor / Operator application routes
-app.use("/api/v1/doctor-applications", doctorApplicationRoutes);
+app.use("/api/v1", apiRoutes);
 
-// Health check route
+// ============================================
+// HEALTH CHECK
+// ============================================
+
 app.get("/api/v1/health", (_req: Request, res: Response) => {
   res.status(200).json({
     success: true,
@@ -71,7 +87,10 @@ app.get("/api/v1/health", (_req: Request, res: Response) => {
   });
 });
 
-// 404 handler
+// ============================================
+// 404 HANDLER
+// ============================================
+
 app.use((_req: Request, res: Response) => {
   res.status(404).json({
     success: false,
@@ -79,7 +98,10 @@ app.use((_req: Request, res: Response) => {
   });
 });
 
-// Global error handler
+// ============================================
+// GLOBAL ERROR HANDLER
+// ============================================
+
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
   console.error("API Error:", error);
 

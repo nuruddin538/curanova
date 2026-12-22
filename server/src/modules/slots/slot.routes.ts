@@ -14,35 +14,33 @@ import {
 const router = Router();
 
 // ============================================
-// Public Routes
+// PUBLIC ROUTES
 // ============================================
 
-// GET /slots/available
-// Get available slots for patients
+// GET /api/v1/slots/available
 router.get("/available", getAvailableSlots);
 
-// GET /slots/:slotId
-// Get a single available slot
-router.get("/:slotId", getSlotById);
-
 // ============================================
-// Authenticated Doctor Routes
+// AUTHENTICATED DOCTOR ROUTES
 // ============================================
 
-// POST /slots
-// Create a new slot
-router.post("/", authenticate, createSlot);
-
-// GET /slots/my
-// Get slots belonging to the authenticated doctor
+// GET /api/v1/slots/my
 router.get("/my", authenticate, getMySlots);
 
-// PATCH /slots/:slotId
-// Update an existing slot
+// POST /api/v1/slots
+router.post("/", authenticate, createSlot);
+
+// PATCH /api/v1/slots/:slotId
 router.patch("/:slotId", authenticate, updateSlot);
 
-// DELETE /slots/:slotId
-// Soft-delete an existing slot
+// DELETE /api/v1/slots/:slotId
 router.delete("/:slotId", authenticate, deleteSlot);
+
+// ============================================
+// PUBLIC SINGLE SLOT ROUTE
+// ============================================
+
+// GET /api/v1/slots/:slotId
+router.get("/:slotId", getSlotById);
 
 export default router;

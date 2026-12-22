@@ -1,4 +1,8 @@
-import { model, models, Schema, type HydratedDocument } from "mongoose";
+import mongoose, { Schema, type HydratedDocument, type Model } from "mongoose";
+
+// ============================================
+// TYPES
+// ============================================
 
 export interface IDepartment {
   name: string;
@@ -13,6 +17,10 @@ export interface IDepartment {
 }
 
 export type DepartmentDocument = HydratedDocument<IDepartment>;
+
+// ============================================
+// DEPARTMENT SCHEMA
+// ============================================
 
 const departmentSchema = new Schema<IDepartment>(
   {
@@ -73,25 +81,42 @@ const departmentSchema = new Schema<IDepartment>(
   }
 );
 
-// Unique indexes
+// ============================================
+// INDEXES
+// ============================================
+
+// Unique department name
 departmentSchema.index(
   { name: 1 },
-  { unique: true, name: "unique_department_name" }
+  {
+    unique: true,
+    name: "unique_department_name",
+  }
 );
 
+// Unique department slug
 departmentSchema.index(
   { slug: 1 },
-  { unique: true, name: "unique_department_slug" }
+  {
+    unique: true,
+    name: "unique_department_slug",
+  }
 );
 
 // Search and filtering index
 departmentSchema.index(
   { isActive: 1, sortOrder: 1 },
-  { name: "department_active_sort_index" }
+  {
+    name: "department_active_sort_index",
+  }
 );
 
-// Prevent model recompilation
-const Department =
-  models.Department || model<IDepartment>("Department", departmentSchema);
+// ============================================
+// MODEL
+// ============================================
+
+const Department: Model<IDepartment> =
+  (mongoose.models.Department as Model<IDepartment> | undefined) ??
+  mongoose.model<IDepartment>("Department", departmentSchema);
 
 export default Department;
