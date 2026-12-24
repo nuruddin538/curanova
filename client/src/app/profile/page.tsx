@@ -50,6 +50,11 @@ interface AuthSession {
   };
 }
 
+interface ProfileData {
+  session: AuthSession;
+  profile: Profile;
+}
+
 const emptyProfile: Profile = {
   id: "",
   email: "",
@@ -116,6 +121,7 @@ export default function ProfilePage() {
 
   const [authError, setAuthError] = useState(false);
 
+  // Get the current authentication access token.
   const getAccessToken = useCallback(async (): Promise<string> => {
     const response = await fetch("/api/auth/token", {
       method: "GET",
@@ -134,6 +140,7 @@ export default function ProfilePage() {
     return result.token;
   }, []);
 
+  // Reusable authenticated API request.
   const authenticatedRequest = useCallback(
     async <T,>(
       path: string,
@@ -162,45 +169,96 @@ export default function ProfilePage() {
     [getAccessToken]
   );
 
-  const loadProfile = useCallback(async () => {
-    setIsLoading(true);
-    setErrorMessage("");
-    setAuthError(false);
-
-    try {
+  // Fetch profile data without updating React state.
+  const fetchProfileData =
+    useCallback(async (): Promise<ProfileData | null> => {
       const sessionResult = await authClient.getSession();
+
       const session = sessionResult.data as AuthSession | null;
 
       if (!session?.user) {
-        setAuthError(true);
-        return;
+        return null;
       }
-
-      setName(session.user.name || "");
 
       const result = await authenticatedRequest<
         Omit<Profile, "id"> & { id: string }
       >("/user-profile/me");
 
-      setProfile({
-        ...emptyProfile,
-        ...result.data,
+      return {
+        session,
+        profile: {
+          ...emptyProfile,
+          ...result.data,
+        },
+      };
+    }, [authenticatedRequest]);
+
+  // Apply fetched profile data to component state.
+  const applyProfileData = useCallback((data: ProfileData) => {
+    setAuthError(false);
+    setName(data.session.user?.name || "");
+    setProfile(data.profile);
+
+    setAvatarPreview(data.profile.avatarUrl || data.session.user?.image || "");
+  }, []);
+
+  // Initial profile loading.
+  useEffect(() => {
+    let cancelled = false;
+
+    fetchProfileData()
+      .then((data) => {
+        if (cancelled) return;
+
+        if (!data) {
+          setAuthError(true);
+          return;
+        }
+
+        applyProfileData(data);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+
+        setErrorMessage(
+          error instanceof Error
+            ? error.message
+            : "Unable to load your profile."
+        );
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       });
 
-      setAvatarPreview(result.data.avatarUrl || session.user.image || "");
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchProfileData, applyProfileData]);
+
+  // Reload profile data. Used by Reset Changes.
+  const loadProfile = useCallback(async () => {
+    setErrorMessage("");
+    setSuccessMessage("");
+
+    try {
+      const data = await fetchProfileData();
+
+      if (!data) {
+        setAuthError(true);
+        return;
+      }
+
+      applyProfileData(data);
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : "Unable to load your profile."
       );
-    } finally {
-      setIsLoading(false);
     }
-  }, [authenticatedRequest]);
+  }, [fetchProfileData, applyProfileData]);
 
-  useEffect(() => {
-    void loadProfile();
-  }, [loadProfile]);
-
+  // Avatar upload handler.
   const handleAvatarSelection = async (
     event: ChangeEvent<HTMLInputElement>
   ) => {
@@ -246,6 +304,7 @@ export default function ProfilePage() {
       }));
 
       setAvatarPreview(result.data.avatarUrl);
+
       setSuccessMessage("Profile picture uploaded successfully.");
     } catch (error) {
       setErrorMessage(
@@ -258,6 +317,7 @@ export default function ProfilePage() {
     }
   };
 
+  // Save profile information.
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -301,17 +361,20 @@ export default function ProfilePage() {
     }
   };
 
+  // Loading state.
   if (isLoading) {
     return (
       <main className="flex min-h-[70vh] items-center justify-center bg-[#f7faf8] px-5">
         <div className="text-center">
           <Loader2 className="mx-auto h-9 w-9 animate-spin text-emerald-700" />
+
           <p className="mt-4 text-sm text-slate-600">Loading your profile...</p>
         </div>
       </main>
     );
   }
 
+  // Authentication error state.
   if (authError) {
     return (
       <main className="flex min-h-[70vh] items-center justify-center bg-[#f7faf8] px-5">
@@ -337,6 +400,7 @@ export default function ProfilePage() {
     );
   }
 
+  // Profile page.
   return (
     <main className="min-h-screen bg-[#f7faf8] px-4 py-10 sm:px-6 lg:px-8 lg:py-16">
       <div className="mx-auto max-w-6xl">
@@ -370,6 +434,7 @@ export default function ProfilePage() {
           {/* Profile summary */}
           <aside className="h-fit rounded-3xl border border-slate-200 bg-white p-7 shadow-sm sm:p-8">
             <div className="flex flex-col items-center text-center">
+              {/* Avatar */}
               <div className="relative">
                 <div className="flex h-32 w-32 items-center justify-center overflow-hidden rounded-full border-4 border-emerald-50 bg-emerald-100 text-3xl font-bold text-emerald-800">
                   {avatarPreview ? (
@@ -434,6 +499,7 @@ export default function ProfilePage() {
               </button>
             </div>
 
+            {/* Account information */}
             <div className="mt-8 border-t border-slate-100 pt-6">
               <div className="flex items-center gap-3 text-sm text-slate-600">
                 <Mail size={17} className="text-emerald-700" />
@@ -459,6 +525,7 @@ export default function ProfilePage() {
               </p>
             </div>
 
+            {/* Success message */}
             {successMessage && (
               <div
                 role="status"
@@ -469,6 +536,7 @@ export default function ProfilePage() {
               </div>
             )}
 
+            {/* Error message */}
             {errorMessage && (
               <div
                 role="alert"
@@ -480,6 +548,7 @@ export default function ProfilePage() {
             )}
 
             <form onSubmit={handleSave} className="mt-7 space-y-6">
+              {/* Full name */}
               <div>
                 <label
                   htmlFor="profile-name"
@@ -501,6 +570,7 @@ export default function ProfilePage() {
                 />
               </div>
 
+              {/* Email */}
               <div>
                 <label
                   htmlFor="profile-email"
@@ -522,6 +592,7 @@ export default function ProfilePage() {
                 </p>
               </div>
 
+              {/* Phone number */}
               <div>
                 <label
                   htmlFor="profile-phone"
@@ -547,6 +618,7 @@ export default function ProfilePage() {
                 />
               </div>
 
+              {/* Bio */}
               <div>
                 <label
                   htmlFor="profile-bio"
@@ -575,6 +647,7 @@ export default function ProfilePage() {
                 </p>
               </div>
 
+              {/* Actions */}
               <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-6 sm:flex-row sm:justify-end">
                 <button
                   type="button"
