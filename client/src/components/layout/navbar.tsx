@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -16,28 +17,23 @@ import {
 import { toast } from "sonner";
 
 import { signOut, useSession } from "@/lib/auth.client";
+import { useAuth } from "@/providers/auth-provider";
 
 const navigation = [
   { label: "Home", href: "/" },
   { label: "Find Specialists", href: "/find-specialists" },
   { label: "How It Works", href: "/#how-it-works" },
   { label: "AI Health Assistant", href: "/ai-assistant" },
+  { label: "Clinics", href: "/clinics" },
+  { label: "Departments", href: "/departments" },
 ];
 
-const dashboardRoutes: Record<string, string> = {
+const dashboardRoutes = {
   admin: "/dashboard/admin",
   doctor: "/dashboard/doctor",
   operator: "/dashboard/operator",
   patient: "/dashboard/patient",
-};
-
-interface SessionUser {
-  id: string;
-  name?: string;
-  email?: string;
-  image?: string | null;
-  role?: string;
-}
+} as const;
 
 const getRoleLabel = (role: string) => {
   const labels: Record<string, string> = {
@@ -50,21 +46,66 @@ const getRoleLabel = (role: string) => {
   return labels[role] ?? "User";
 };
 
+function UserAvatar({
+  image,
+  name,
+  size = "size-9",
+}: {
+  image?: string | null;
+  name?: string;
+  size?: string;
+}) {
+  const [imageFailed, setImageFailed] = useState(false);
+
+  const initial = name?.trim().charAt(0).toUpperCase() || "U";
+
+  return (
+    <span
+      className={`relative flex ${size} shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-100 font-semibold text-emerald-700`}
+    >
+      {image && !imageFailed ? (
+        <Image
+          src={image}
+          alt={`${name || "User"} profile`}
+          width={48}
+          height={48}
+          unoptimized
+          referrerPolicy="no-referrer"
+          onError={() => setImageFailed(true)}
+          className="size-full object-cover"
+        />
+      ) : (
+        <span aria-hidden="true">{initial}</span>
+      )}
+    </span>
+  );
+}
+
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
 
   const { data: session, isPending } = useSession();
 
+  const {
+    user: authUser,
+    isLoading: isAuthLoading,
+    error: authError,
+    refreshUser,
+  } = useAuth();
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  const user = session?.user as SessionUser | undefined;
-  const role = user?.role ?? "patient";
+  const sessionUser = session?.user;
 
-  const dashboardPath = dashboardRoutes[role] ?? "/dashboard/patient";
+  const role = authUser?.role;
 
-  const isAuthenticated = Boolean(user);
+  const isAuthenticated = Boolean(sessionUser && authUser);
+
+  const isLoading = isPending || isAuthLoading;
+
+  const dashboardPath = role ? dashboardRoutes[role] : "/dashboard/patient";
 
   const appointmentPath =
     role === "admin"
@@ -82,10 +123,14 @@ export default function Navbar() {
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
+    if (href.startsWith("/#")) return false;
+
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
-  const closeMobileMenu = () => setMobileMenuOpen(false);
+  const closeMobileMenu = () => {
+    setMobileMenuOpen(false);
+  };
 
   const handleLogout = async () => {
     if (isLoggingOut) return;
@@ -95,15 +140,26 @@ export default function Navbar() {
     try {
       await signOut();
 
+      closeMobileMenu();
+
       toast.success("You have been logged out successfully.");
 
-      closeMobileMenu();
       router.replace("/login");
       router.refresh();
     } catch {
       toast.error("Unable to log out. Please try again.");
     } finally {
       setIsLoggingOut(false);
+    }
+  };
+
+  const handleRefreshProfile = async () => {
+    const updatedUser = await refreshUser();
+
+    if (updatedUser) {
+      toast.success("Account information refreshed.");
+    } else {
+      toast.error("Unable to refresh account information.");
     }
   };
 
@@ -123,31 +179,66 @@ export default function Navbar() {
           {item.label}
         </Link>
       ))}
+    </>
+  );
 
+  const renderAccountLinks = (mobile = false) => (
+    <>
       <Link
-        href="/clinics"
+        href={dashboardPath}
         onClick={mobile ? closeMobileMenu : undefined}
-        className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-          isActive("/clinics")
-            ? "bg-emerald-50 text-emerald-700"
-            : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
-        } ${mobile ? "block w-full" : ""}`}
+        className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
       >
-        Clinics
+        <Activity size={17} />
+        Dashboard
       </Link>
 
       <Link
-        href="/departments"
+        href={appointmentPath}
         onClick={mobile ? closeMobileMenu : undefined}
-        className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-          isActive("/departments")
-            ? "bg-emerald-50 text-emerald-700"
-            : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
-        } ${mobile ? "block w-full" : ""}`}
+        className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
       >
-        Departments
+        <CalendarDays size={17} />
+        {appointmentLabel}
+      </Link>
+
+      <Link
+        href="/profile"
+        onClick={mobile ? closeMobileMenu : undefined}
+        className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
+      >
+        <Settings size={17} />
+        Profile Settings
       </Link>
     </>
+  );
+
+  const renderUserInformation = (mobile = false) => (
+    <div
+      className={`flex items-center gap-3 ${
+        mobile
+          ? "rounded-xl bg-slate-50 p-3"
+          : "border-b border-slate-100 px-3 py-3"
+      }`}
+    >
+      <UserAvatar
+        image={sessionUser?.image}
+        name={sessionUser?.name}
+        size={mobile ? "size-12" : "size-11"}
+      />
+
+      <div className="min-w-0">
+        <p className="truncate text-sm font-semibold text-slate-900">
+          {sessionUser?.name || "Account"}
+        </p>
+
+        <p className="truncate text-xs text-slate-500">{sessionUser?.email}</p>
+
+        <span className="mt-1 inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+          {getRoleLabel(role ?? "")}
+        </span>
+      </div>
+    </div>
   );
 
   return (
@@ -160,7 +251,7 @@ export default function Navbar() {
         <Link
           href="/"
           className="flex shrink-0 items-center gap-2.5"
-          aria-label="CareSync home"
+          aria-label="CuraNova home"
         >
           <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
             <HeartPulse size={23} strokeWidth={2.3} />
@@ -178,30 +269,20 @@ export default function Navbar() {
 
         {/* Desktop Authentication */}
         <div className="hidden shrink-0 items-center gap-3 md:flex">
-          {isPending ? (
+          {isLoading ? (
             <div className="h-10 w-28 animate-pulse rounded-lg bg-slate-100" />
-          ) : isAuthenticated && user ? (
+          ) : isAuthenticated && sessionUser && authUser ? (
             <details className="group relative">
               <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl border border-slate-200 p-1.5 pr-3 transition-colors hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
-                <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-100 text-sm font-semibold text-emerald-700">
-                  {user.image ? (
-                    <span
-                      className="size-full bg-cover bg-center"
-                      style={{
-                        backgroundImage: `url("${user.image}")`,
-                      }}
-                    />
-                  ) : (
-                    user.name?.charAt(0).toUpperCase() ?? "U"
-                  )}
-                </span>
+                <UserAvatar image={sessionUser.image} name={sessionUser.name} />
 
                 <span className="max-w-32 text-left">
                   <span className="block truncate text-sm font-semibold text-slate-900">
-                    {user.name || "Account"}
+                    {sessionUser.name || "Account"}
                   </span>
-                  <span className="block text-xs capitalize text-slate-500">
-                    {getRoleLabel(role)}
+
+                  <span className="block text-xs text-slate-500">
+                    {getRoleLabel(authUser.role)}
                   </span>
                 </span>
 
@@ -212,43 +293,9 @@ export default function Navbar() {
               </summary>
 
               <div className="absolute right-0 top-full mt-3 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
-                <div className="border-b border-slate-100 px-3 py-3">
-                  <p className="truncate text-sm font-semibold text-slate-900">
-                    {user.name}
-                  </p>
-                  <p className="truncate text-xs text-slate-500">
-                    {user.email}
-                  </p>
-                  <span className="mt-2 inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium capitalize text-emerald-700">
-                    {getRoleLabel(role)}
-                  </span>
-                </div>
+                {renderUserInformation()}
 
-                <div className="space-y-1 py-2">
-                  <Link
-                    href={dashboardPath}
-                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
-                  >
-                    <Activity size={17} />
-                    Dashboard
-                  </Link>
-
-                  <Link
-                    href={appointmentPath}
-                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
-                  >
-                    <CalendarDays size={17} />
-                    {appointmentLabel}
-                  </Link>
-
-                  <Link
-                    href="/profile"
-                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
-                  >
-                    <Settings size={17} />
-                    Profile Settings
-                  </Link>
-                </div>
+                <div className="space-y-1 py-2">{renderAccountLinks()}</div>
 
                 <div className="border-t border-slate-100 pt-2">
                   <button
@@ -263,6 +310,14 @@ export default function Navbar() {
                 </div>
               </div>
             </details>
+          ) : sessionUser && authError ? (
+            <button
+              type="button"
+              onClick={handleRefreshProfile}
+              className="rounded-xl border border-amber-200 px-4 py-2.5 text-sm font-medium text-amber-700 hover:bg-amber-50"
+            >
+              Retry account
+            </button>
           ) : (
             <>
               <Link
@@ -302,60 +357,13 @@ export default function Navbar() {
 
             <div className="my-3 border-t border-slate-100" />
 
-            {isPending ? (
+            {isLoading ? (
               <div className="h-12 animate-pulse rounded-lg bg-slate-100" />
-            ) : isAuthenticated && user ? (
+            ) : isAuthenticated && sessionUser && authUser ? (
               <>
-                <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
-                  <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-100 font-semibold text-emerald-700">
-                    {user.image ? (
-                      <span
-                        className="size-full bg-cover bg-center"
-                        style={{
-                          backgroundImage: `url("${user.image}")`,
-                        }}
-                      />
-                    ) : (
-                      user.name?.charAt(0).toUpperCase() ?? "U"
-                    )}
-                  </span>
+                {renderUserInformation(true)}
 
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-900">
-                      {user.name || "Account"}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {getRoleLabel(role)}
-                    </p>
-                  </div>
-                </div>
-
-                <Link
-                  href={dashboardPath}
-                  onClick={closeMobileMenu}
-                  className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  <Activity size={18} />
-                  Dashboard
-                </Link>
-
-                <Link
-                  href={appointmentPath}
-                  onClick={closeMobileMenu}
-                  className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  <CalendarDays size={18} />
-                  {appointmentLabel}
-                </Link>
-
-                <Link
-                  href="/profile"
-                  onClick={closeMobileMenu}
-                  className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  <Settings size={18} />
-                  Profile Settings
-                </Link>
+                <div className="space-y-1 pt-2">{renderAccountLinks(true)}</div>
 
                 <button
                   type="button"
@@ -367,6 +375,14 @@ export default function Navbar() {
                   {isLoggingOut ? "Logging out..." : "Logout"}
                 </button>
               </>
+            ) : sessionUser && authError ? (
+              <button
+                type="button"
+                onClick={handleRefreshProfile}
+                className="w-full rounded-xl border border-amber-200 px-4 py-3 text-sm font-medium text-amber-700 hover:bg-amber-50"
+              >
+                Retry account verification
+              </button>
             ) : (
               <div className="grid grid-cols-2 gap-3 pt-2">
                 <Link
