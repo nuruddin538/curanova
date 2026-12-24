@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
@@ -19,9 +19,7 @@ const dashboardRoutes: Record<string, string> = {
   patient: "/dashboard/patient",
 };
 
-export default function DashboardAccessGuard({
-  children,
-}: DashboardAccessGuardProps) {
+function DashboardAccessGuardContent({ children }: DashboardAccessGuardProps) {
   const router = useRouter();
   const pathname = usePathname();
 
@@ -30,7 +28,6 @@ export default function DashboardAccessGuard({
   const { user, isLoading, error, refreshUser } = useAuth();
 
   const sessionUserId = session?.user?.id;
-
   const isAuthenticated = Boolean(sessionUserId);
 
   const isAuthReady = !isPending && !isLoading;
@@ -53,11 +50,7 @@ export default function DashboardAccessGuard({
       return;
     }
 
-    if (error) {
-      return;
-    }
-
-    if (!user) {
+    if (error || !user) {
       return;
     }
 
@@ -159,4 +152,23 @@ export default function DashboardAccessGuard({
   }
 
   return <>{children}</>;
+}
+
+function DashboardAccessFallback() {
+  return (
+    <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
+      <Loader2 className="size-9 animate-spin text-emerald-600" />
+      <p className="text-sm font-medium text-slate-600">Loading dashboard...</p>
+    </div>
+  );
+}
+
+export default function DashboardAccessGuard({
+  children,
+}: DashboardAccessGuardProps) {
+  return (
+    <Suspense fallback={<DashboardAccessFallback />}>
+      <DashboardAccessGuardContent>{children}</DashboardAccessGuardContent>
+    </Suspense>
+  );
 }
