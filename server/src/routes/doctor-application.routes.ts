@@ -15,19 +15,20 @@ import { USER_ROLES } from "../config/constants.js";
 
 const router = Router();
 
-// Submit a doctor/operator application.
+// Submit a doctor or operator application.
 router.post("/", authenticate, createDoctorApplication);
 
-// Get logged-in user's applications.
+// Get applications belonging to the authenticated user.
 router.get("/my", authenticate, getMyApplications);
 
-// Admin: Get all applications.
+// Admin: retrieve all applications.
 router.get("/", authenticate, authorize(USER_ROLES.ADMIN), getAllApplications);
 
-// Get a single application (owner or admin).
+// Retrieve one application.
+// The controller checks whether the requester is the owner or admin.
 router.get("/:applicationId", authenticate, getSingleApplication);
 
-// Admin: Approve or reject an application.
+// Admin: approve or reject an application.
 router.patch(
   "/:applicationId/review",
   authenticate,

@@ -1,8 +1,10 @@
 import type { RequestHandler } from "express";
+
 import type { AuthenticatedUser } from "../../middlewares/auth.middleware.js";
 
 /**
  * Get currently authenticated user.
+ * The role comes from the backend user_profiles collection.
  */
 export const getCurrentUser: RequestHandler = (_req, res) => {
   const user = res.locals.authUser as AuthenticatedUser | undefined;
@@ -21,6 +23,7 @@ export const getCurrentUser: RequestHandler = (_req, res) => {
     data: {
       user: {
         id: user.id,
+        profileId: user.profileId,
         email: user.email,
         role: user.role,
       },

@@ -1,5 +1,5 @@
-import type { RequestHandler, Response } from "express";
 import mongoose, { Types } from "mongoose";
+import type { RequestHandler, Response } from "express";
 
 import User from "../../models/user.model.js";
 import Doctor from "../../models/doctor.model.js";
@@ -10,11 +10,7 @@ import DoctorApplication, {
   type ApplicationStatus,
 } from "../../models/doctor-application.model.js";
 
-import {
-  createDoctorApplicationSchema,
-  doctorApplicationIdSchema,
-  reviewDoctorApplicationSchema,
-} from "../../validators/doctor-application.validator.js";
+import type { AuthenticatedUser } from "../../middlewares/auth.middleware.js";
 
 import {
   USER_ROLES,
@@ -22,27 +18,33 @@ import {
   DOCTOR_VERIFICATION_STATUS,
 } from "../../config/constants.js";
 
+import {
+  createDoctorApplicationSchema,
+  doctorApplicationIdSchema,
+  reviewDoctorApplicationSchema,
+} from "../../validators/doctor-application.validator.js";
+
 // ============================================
 // TYPES
 // ============================================
-
-interface AuthUser {
-  id: string;
-  email: string;
-  role: string;
-}
 
 interface ApplicationFilter {
   status?: ApplicationStatus;
   requestedRole?: ApplicationRole;
 }
 
+interface DoctorQualificationInput {
+  degree: string;
+  institution: string;
+  passingYear?: number;
+}
+
 // ============================================
 // HELPERS
 // ============================================
 
-const getAuthUser = (res: Response): AuthUser | null => {
-  return (res.locals.authUser as AuthUser | undefined) ?? null;
+const getAuthUser = (res: Response): AuthenticatedUser | null => {
+  return (res.locals.authUser as AuthenticatedUser | undefined) ?? null;
 };
 
 const sendError = (res: Response, status: number, message: string): void => {
@@ -84,6 +86,10 @@ const isDuplicateKeyError = (error: unknown): boolean => {
   );
 };
 
+const isActiveUser = (user: { status: string }): boolean => {
+  return user.status === ACCOUNT_STATUS.ACTIVE;
+};
+
 // ============================================
 // CREATE APPLICATION
 // POST /api/v1/doctor-applications
@@ -120,7 +126,7 @@ export const createDoctorApplication: RequestHandler = async (
       return;
     }
 
-    if (user.status !== ACCOUNT_STATUS.ACTIVE) {
+    if (!isActiveUser(user)) {
       sendError(res, 403, "Your account is not active.");
       return;
     }
@@ -178,9 +184,13 @@ export const createDoctorApplication: RequestHandler = async (
         return;
       }
 
+      const normalizedLicenseNumber = input.licenseNumber.trim().toUpperCase();
+
+      const normalizedLicenseCountry = input.licenseCountry.trim();
+
       const duplicateLicense = await DoctorApplication.findOne({
-        licenseCountry: input.licenseCountry,
-        licenseNumber: input.licenseNumber,
+        licenseCountry: normalizedLicenseCountry,
+        licenseNumber: normalizedLicenseNumber,
         status: DOCTOR_VERIFICATION_STATUS.PENDING,
       }).exec();
 
@@ -193,21 +203,21 @@ export const createDoctorApplication: RequestHandler = async (
         return;
       }
 
+      const qualifications = input.qualifications.map((item) => ({
+        degree: item.degree,
+        institution: item.institution,
+        ...(item.passingYear !== undefined
+          ? { passingYear: item.passingYear }
+          : {}),
+      }));
+
       const application = await DoctorApplication.create({
         userId: user._id,
         requestedRole: input.requestedRole,
         professionalTitle: input.professionalTitle,
-
-        qualifications: input.qualifications.map((item) => ({
-          degree: item.degree,
-          institution: item.institution,
-          ...(item.passingYear !== undefined
-            ? { passingYear: item.passingYear }
-            : {}),
-        })),
-
-        licenseNumber: input.licenseNumber,
-        licenseCountry: input.licenseCountry,
+        qualifications,
+        licenseNumber: normalizedLicenseNumber,
+        licenseCountry: normalizedLicenseCountry,
         experienceYears: input.experienceYears,
         consultationFees: input.consultationFees,
         consultationModes: input.consultationModes,
@@ -259,9 +269,13 @@ export const createDoctorApplication: RequestHandler = async (
       requestedRole: input.requestedRole,
 
       ...(clinicObjectId ? { clinicId: clinicObjectId } : {}),
+
       ...(input.clinicName ? { clinicName: input.clinicName } : {}),
+
       ...(input.clinicAddress ? { clinicAddress: input.clinicAddress } : {}),
+
       ...(input.clinicPhone ? { clinicPhone: input.clinicPhone } : {}),
+
       ...(input.clinicRegistrationNumber
         ? {
             clinicRegistrationNumber: input.clinicRegistrationNumber,
@@ -318,7 +332,7 @@ export const getMyApplications: RequestHandler = async (_req, res, next) => {
       return;
     }
 
-    if (user.status !== ACCOUNT_STATUS.ACTIVE) {
+    if (!isActiveUser(user)) {
       sendError(res, 403, "Your account is not active.");
       return;
     }
@@ -340,7 +354,8 @@ export const getMyApplications: RequestHandler = async (_req, res, next) => {
 };
 
 // ============================================
-// GET ALL APPLICATIONS (ADMIN)
+// GET ALL APPLICATIONS
+// ADMIN ONLY
 // GET /api/v1/doctor-applications
 // ============================================
 
@@ -360,12 +375,13 @@ export const getAllApplications: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    if (admin.status !== ACCOUNT_STATUS.ACTIVE) {
+    if (!isActiveUser(admin)) {
       sendError(res, 403, "Your admin account is not active.");
       return;
     }
 
     const page = parsePagination(req.query.page, 1);
+
     const limit = Math.min(parsePagination(req.query.limit, 10), 100);
 
     const status =
@@ -376,19 +392,16 @@ export const getAllApplications: RequestHandler = async (req, res, next) => {
         ? req.query.requestedRole
         : undefined;
 
-    // Validate status
     if (status !== undefined && !isApplicationStatus(status)) {
       sendError(res, 400, "Invalid application status filter.");
       return;
     }
 
-    // Validate requested role
     if (requestedRole !== undefined && !isApplicationRole(requestedRole)) {
       sendError(res, 400, "Invalid requested role filter.");
       return;
     }
 
-    // Build filter without assigning undefined.
     const filter: ApplicationFilter = {
       ...(status !== undefined ? { status } : {}),
       ...(requestedRole !== undefined ? { requestedRole } : {}),
@@ -427,6 +440,7 @@ export const getAllApplications: RequestHandler = async (req, res, next) => {
 
 // ============================================
 // GET SINGLE APPLICATION
+// OWNER OR ADMIN
 // GET /api/v1/doctor-applications/:applicationId
 // ============================================
 
@@ -455,18 +469,18 @@ export const getSingleApplication: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    if (user.status !== ACCOUNT_STATUS.ACTIVE) {
+    if (!isActiveUser(user)) {
       sendError(res, 403, "Your account is not active.");
       return;
     }
 
-    const applicationId = new Types.ObjectId(validation.data.applicationId);
+    const applicationObjectId = new Types.ObjectId(
+      validation.data.applicationId
+    );
 
-    // Query chaining avoids the problematic findOne overload.
-    const application = await DoctorApplication.findOne()
-      .where("_id")
-      .equals(applicationId)
-      .exec();
+    const application = await DoctorApplication.findById(
+      applicationObjectId
+    ).exec();
 
     if (!application) {
       sendError(res, 404, "Application not found.");
@@ -474,6 +488,7 @@ export const getSingleApplication: RequestHandler = async (req, res, next) => {
     }
 
     const isOwner = application.userId.equals(user._id);
+
     const isAdmin = user.role === USER_ROLES.ADMIN;
 
     if (!isOwner && !isAdmin) {
@@ -511,7 +526,8 @@ export const getSingleApplication: RequestHandler = async (req, res, next) => {
 };
 
 // ============================================
-// REVIEW APPLICATION (ADMIN)
+// REVIEW APPLICATION
+// ADMIN ONLY
 // PATCH /api/v1/doctor-applications/:applicationId/review
 // ============================================
 
@@ -557,7 +573,7 @@ export const reviewDoctorApplication: RequestHandler = async (
       return;
     }
 
-    if (admin.status !== ACCOUNT_STATUS.ACTIVE) {
+    if (!isActiveUser(admin)) {
       sendError(res, 403, "Your admin account is not active.");
       return;
     }
@@ -570,46 +586,35 @@ export const reviewDoctorApplication: RequestHandler = async (
 
     session = await mongoose.startSession();
 
-    const activeSession = session;
-
     let reviewedApplication: unknown = null;
 
-    await activeSession.withTransaction(async () => {
-      // Find pending application using query chaining.
-      const application = await DoctorApplication.findOne()
-        .where("_id")
-        .equals(applicationObjectId)
-        .where("status")
-        .equals(DOCTOR_VERIFICATION_STATUS.PENDING)
-        .session(activeSession)
+    await session.withTransaction(async () => {
+      const application = await DoctorApplication.findById(applicationObjectId)
+        .session(session)
         .exec();
 
       if (!application) {
-        const existingApplication = await DoctorApplication.findOne()
-          .where("_id")
-          .equals(applicationObjectId)
-          .session(activeSession)
-          .exec();
+        throw new Error("APPLICATION_NOT_FOUND");
+      }
 
-        if (!existingApplication) {
-          throw new Error("APPLICATION_NOT_FOUND");
-        }
-
+      if (application.status !== DOCTOR_VERIFICATION_STATUS.PENDING) {
         throw new Error("APPLICATION_ALREADY_REVIEWED");
       }
 
-      const applicant = await User.findOne()
-        .where("_id")
-        .equals(application.userId)
-        .session(activeSession)
+      const applicant = await User.findById(application.userId)
+        .session(session)
         .exec();
 
       if (!applicant) {
         throw new Error("APPLICANT_NOT_FOUND");
       }
 
-      if (applicant.status !== ACCOUNT_STATUS.ACTIVE) {
+      if (!isActiveUser(applicant)) {
         throw new Error("APPLICANT_ACCOUNT_INACTIVE");
+      }
+
+      if (applicant.role !== USER_ROLES.PATIENT) {
+        throw new Error("APPLICANT_ROLE_CHANGED");
       }
 
       const reviewedAt = new Date();
@@ -624,13 +629,9 @@ export const reviewDoctorApplication: RequestHandler = async (
         application.reviewedBy = admin._id;
         application.reviewedAt = reviewedAt;
 
-        if (rejectionReason) {
-          application.rejectionReason = rejectionReason;
-        }
+        application.set("rejectionReason", rejectionReason);
 
-        await application.save({
-          session: activeSession,
-        });
+        await application.save({ session });
 
         reviewedApplication = application.toObject();
 
@@ -642,14 +643,26 @@ export const reviewDoctorApplication: RequestHandler = async (
       // --------------------------------------
 
       if (application.requestedRole === USER_ROLES.DOCTOR) {
+        const professionalTitle = application.professionalTitle;
+        const licenseNumber = application.licenseNumber;
+        const licenseCountry = application.licenseCountry || "Bangladesh";
+        const experienceYears = application.experienceYears;
+        const consultationFees = application.consultationFees;
+        const consultationModes = application.consultationModes;
+        const departmentIds = application.departmentIds;
+        const qualifications = application.qualifications;
+
         if (
-          !application.professionalTitle ||
-          !application.licenseNumber ||
-          application.experienceYears === undefined ||
-          !application.consultationFees ||
-          !application.consultationModes?.length ||
-          !application.qualifications?.length ||
-          !application.departmentIds?.length
+          !professionalTitle ||
+          !licenseNumber ||
+          experienceYears === undefined ||
+          !consultationFees ||
+          !consultationModes ||
+          consultationModes.length === 0 ||
+          !qualifications ||
+          qualifications.length === 0 ||
+          !departmentIds ||
+          departmentIds.length === 0
         ) {
           throw new Error("DOCTOR_APPLICATION_INCOMPLETE");
         }
@@ -657,55 +670,63 @@ export const reviewDoctorApplication: RequestHandler = async (
         const existingDoctor = await Doctor.findOne({
           userId: applicant._id,
         })
-          .session(activeSession)
+          .session(session)
           .exec();
 
         if (existingDoctor) {
           throw new Error("DOCTOR_PROFILE_ALREADY_EXISTS");
         }
 
+        const normalizedLicenseNumber = licenseNumber.trim().toUpperCase();
+
         const duplicateLicense = await Doctor.findOne({
-          licenseCountry: application.licenseCountry ?? "Bangladesh",
-          licenseNumber: application.licenseNumber,
+          licenseCountry,
+          licenseNumber: normalizedLicenseNumber,
         })
-          .session(activeSession)
+          .session(session)
           .exec();
 
         if (duplicateLicense) {
           throw new Error("DUPLICATE_MEDICAL_LICENSE");
         }
 
-        const qualifications = application.qualifications.map((item) => ({
-          degree: item.degree,
-          institution: item.institution,
-          ...(item.passingYear !== undefined
-            ? { passingYear: item.passingYear }
-            : {}),
-        }));
+        const doctorQualifications: DoctorQualificationInput[] =
+          qualifications.map((item) => ({
+            degree: item.degree,
+            institution: item.institution,
+            ...(item.passingYear !== undefined
+              ? { passingYear: item.passingYear }
+              : {}),
+          }));
 
         await Doctor.create(
           [
             {
               userId: applicant._id,
-              departmentIds: application.departmentIds,
+              departmentIds,
               clinicIds: [],
-              professionalTitle: application.professionalTitle,
-              qualifications,
-              licenseNumber: application.licenseNumber,
-              licenseCountry: application.licenseCountry ?? "Bangladesh",
-              experienceYears: application.experienceYears,
-              consultationFees: application.consultationFees,
-              consultationModes: application.consultationModes,
+              professionalTitle,
+              qualifications: doctorQualifications,
+              licenseNumber: normalizedLicenseNumber,
+              licenseCountry,
+              experienceYears,
+
+              consultationFees: {
+                online: consultationFees.online,
+                inPerson: consultationFees.inPerson,
+              },
+
+              consultationModes,
               verificationDocuments: application.verificationDocuments,
+
               verificationStatus: DOCTOR_VERIFICATION_STATUS.APPROVED,
+
               reviewedBy: admin._id,
               reviewedAt,
               isAcceptingPatients: false,
             },
           ],
-          {
-            session: activeSession,
-          }
+          { session }
         );
       }
 
@@ -715,11 +736,8 @@ export const reviewDoctorApplication: RequestHandler = async (
 
       if (application.requestedRole === USER_ROLES.OPERATOR) {
         if (application.clinicId) {
-          // Query chaining avoids the findOne overload issue.
-          const clinic = await Clinic.findOne()
-            .where("_id")
-            .equals(application.clinicId)
-            .session(activeSession)
+          const clinic = await Clinic.findById(application.clinicId)
+            .session(session)
             .exec();
 
           if (
@@ -731,22 +749,20 @@ export const reviewDoctorApplication: RequestHandler = async (
           }
         }
 
-        // New clinic registration is handled by a
-        // separate structured clinic-registration workflow.
+        // New clinic registration is handled by the
+        // separate clinic-registration workflow.
       }
 
       // --------------------------------------
-      // UPDATE USER ROLE
+      // UPDATE USER PROFILE ROLE
       // --------------------------------------
 
       applicant.role = application.requestedRole;
 
-      await applicant.save({
-        session: activeSession,
-      });
+      await applicant.save({ session });
 
       // --------------------------------------
-      // UPDATE APPLICATION
+      // UPDATE APPLICATION STATUS
       // --------------------------------------
 
       application.status = DOCTOR_VERIFICATION_STATUS.APPROVED;
@@ -756,9 +772,7 @@ export const reviewDoctorApplication: RequestHandler = async (
 
       application.set("rejectionReason", undefined);
 
-      await application.save({
-        session: activeSession,
-      });
+      await application.save({ session });
 
       reviewedApplication = application.toObject();
     });
@@ -793,6 +807,12 @@ export const reviewDoctorApplication: RequestHandler = async (
       APPLICANT_ACCOUNT_INACTIVE: {
         status: 403,
         message: "Applicant account is not active.",
+      },
+
+      APPLICANT_ROLE_CHANGED: {
+        status: 409,
+        message:
+          "The applicant account role has changed and this application can no longer be approved.",
       },
 
       DOCTOR_APPLICATION_INCOMPLETE: {

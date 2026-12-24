@@ -5,7 +5,10 @@ import { getCurrentUser } from "./auth.controller.js";
 
 const router = Router();
 
-// Get authenticated user's information
+/**
+ * GET /me
+ * Returns the currently authenticated user's backend profile.
+ */
 router.get("/me", authenticate, getCurrentUser);
 
 export default router;

@@ -2,25 +2,34 @@ import type { RequestHandler } from "express";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
 import { env } from "../config/env.js";
+import {
+  ACCOUNT_STATUS,
+  USER_ROLES,
+  type UserRole,
+} from "../config/constants.js";
+import User from "../models/user.model.js";
 
 export interface AuthenticatedUser {
   id: string;
+  profileId: string;
   email: string;
-  role: string;
+  role: UserRole;
 }
 
-// Better Auth JWKS public key endpoint
 const authBaseUrl = env.BETTER_AUTH_URL ?? env.CLIENT_URL;
 
 const JWKS = createRemoteJWKSet(new URL("/api/auth/jwks", authBaseUrl));
 
 /**
- * Verify Better Auth JWT.
- * Attach authenticated user information to res.locals.
+ * Authenticate requests using Better Auth JWT.
+ *
+ * MongoDB user_profiles is the authoritative source
+ * for account status and user roles.
  */
 export const authenticate: RequestHandler = async (req, res, next) => {
   const authorization = req.headers.authorization;
 
+  // 1. Validate Authorization header
   if (!authorization?.startsWith("Bearer ")) {
     res.status(401).json({
       success: false,
@@ -39,6 +48,10 @@ export const authenticate: RequestHandler = async (req, res, next) => {
     return;
   }
 
+  let authUserId: string;
+  let email: string;
+
+  // 2. Verify Better Auth JWT
   try {
     const { payload } = await jwtVerify(token, JWKS, {
       issuer: authBaseUrl,
@@ -46,12 +59,11 @@ export const authenticate: RequestHandler = async (req, res, next) => {
       algorithms: ["EdDSA"],
     });
 
-    const { id, email, role } = payload;
-
     if (
-      typeof id !== "string" ||
-      typeof email !== "string" ||
-      typeof role !== "string"
+      typeof payload.id !== "string" ||
+      !payload.id.trim() ||
+      typeof payload.email !== "string" ||
+      !payload.email.trim()
     ) {
       res.status(401).json({
         success: false,
@@ -60,17 +72,73 @@ export const authenticate: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    res.locals.authUser = {
-      id,
-      email,
-      role,
-    } satisfies AuthenticatedUser;
-
-    next();
+    authUserId = payload.id;
+    email = payload.email;
   } catch {
     res.status(401).json({
       success: false,
       message: "Invalid or expired access token.",
     });
+    return;
+  }
+
+  // 3. Find or safely provision the backend user profile
+  try {
+    const profile = await User.findOneAndUpdate(
+      { authUserId },
+      {
+        $setOnInsert: {
+          authUserId,
+          role: USER_ROLES.PATIENT,
+          status: ACCOUNT_STATUS.ACTIVE,
+        },
+      },
+      {
+        upsert: true,
+        new: true,
+        setDefaultsOnInsert: true,
+        runValidators: true,
+      }
+    ).select("_id authUserId role status");
+
+    if (!profile) {
+      res.status(403).json({
+        success: false,
+        message: "User profile could not be found or created.",
+      });
+      return;
+    }
+
+    // 4. Verify account status
+    if (profile.status !== ACCOUNT_STATUS.ACTIVE) {
+      res.status(403).json({
+        success: false,
+        message: "Your account is not active. Please contact support.",
+      });
+      return;
+    }
+
+    // 5. Verify the database role
+    const validRoles: readonly string[] = Object.values(USER_ROLES);
+
+    if (!validRoles.includes(profile.role)) {
+      res.status(403).json({
+        success: false,
+        message: "Your account has an invalid role.",
+      });
+      return;
+    }
+
+    // 6. Attach authoritative user information
+    res.locals.authUser = {
+      id: authUserId,
+      profileId: profile._id.toString(),
+      email,
+      role: profile.role as UserRole,
+    } satisfies AuthenticatedUser;
+
+    next();
+  } catch (error) {
+    next(error);
   }
 };
