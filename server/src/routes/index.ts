@@ -7,6 +7,7 @@ import slotRoutes from "../modules/slots/slot.routes.js";
 import userProfileRoutes from "./user-profile.routes.js";
 import publicDoctorRoutes from "../modules/doctors/public-doctor.routes.js";
 import supportRoutes from "../modules/support/support.routes.js";
+import contactRoutes from "./contact.routes.js";
 
 const router = Router();
 
@@ -19,5 +20,7 @@ router.use("/user-profile", userProfileRoutes);
 router.use("/support", supportRoutes);
 // Public doctors catalog
 router.use("/doctors", publicDoctorRoutes);
+// Public Contact and Support Tickets
+router.use("/contact", contactRoutes);
 
 export default router;
