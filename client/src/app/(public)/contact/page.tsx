@@ -7,27 +7,30 @@ import {
   CheckCircle2,
   Clock3,
   Headphones,
-  Loader2,
+  HeartPulse,
   Mail,
   MapPin,
-  MessageCircle,
+  MessageSquare,
   Phone,
   Send,
   ShieldAlert,
-  ShieldCheck,
+  Stethoscope,
 } from "lucide-react";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
 
-interface ContactForm {
-  name: string;
-  email: string;
-  subject: string;
+interface TicketResponse {
+  success: boolean;
   message: string;
+  data?: {
+    ticketId: string;
+    status: string;
+    createdAt: string;
+  };
 }
 
-const initialForm: ContactForm = {
+const initialForm = {
   name: "",
   email: "",
   subject: "",
@@ -35,33 +38,29 @@ const initialForm: ContactForm = {
 };
 
 export default function ContactPage() {
-  const [form, setForm] = useState<ContactForm>(initialForm);
+  const [form, setForm] = useState(initialForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [ticketId, setTicketId] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
-  const handleChange = (field: keyof ContactForm, value: string) => {
-    setForm((previous) => ({
-      ...previous,
+  const handleChange = (field: keyof typeof initialForm, value: string) => {
+    setForm((current) => ({
+      ...current,
       [field]: value,
     }));
-
-    setErrorMessage("");
-    setSuccessMessage("");
-    setTicketId("");
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     setIsSubmitting(true);
-    setErrorMessage("");
     setSuccessMessage("");
+    setErrorMessage("");
     setTicketId("");
 
     try {
-      const response = await fetch(`${API_BASE_URL}/support/tickets`, {
+      const response = await fetch(`${API_BASE_URL}/contact/tickets`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -69,24 +68,14 @@ export default function ContactPage() {
         body: JSON.stringify(form),
       });
 
-      const result = await response.json();
+      const result = (await response.json()) as TicketResponse;
 
       if (!response.ok || !result.success) {
-        const validationErrors = result.errors?.fieldErrors;
-
-        const firstFieldError =
-          validationErrors &&
-          Object.values(validationErrors).flat().find(Boolean);
-
-        throw new Error(
-          typeof firstFieldError === "string"
-            ? firstFieldError
-            : result.message || "Unable to submit your request."
-        );
+        throw new Error(result.message || "Unable to submit your request.");
       }
 
       setSuccessMessage(result.message);
-      setTicketId(result.data.ticketId);
+      setTicketId(result.data?.ticketId ?? "");
       setForm(initialForm);
     } catch (error) {
       setErrorMessage(
@@ -100,193 +89,194 @@ export default function ContactPage() {
   };
 
   return (
-    <main className="min-h-screen overflow-hidden bg-white">
-      {/* Hero */}
-      <section className="relative isolate overflow-hidden bg-[#073f39]">
-        <div className="absolute -right-32 -top-32 h-96 w-96 rounded-full bg-emerald-400/15 blur-3xl" />
-        <div className="absolute -bottom-40 -left-24 h-96 w-96 rounded-full bg-teal-300/10 blur-3xl" />
+    <main className="overflow-hidden bg-[#f8faf9] text-slate-800">
+      {/* HERO */}
+      <section className="relative isolate overflow-hidden bg-[#073b35]">
+        <div className="absolute -right-32 -top-32 -z-10 h-96 w-96 rounded-full bg-emerald-400/20 blur-3xl" />
+        <div className="absolute -bottom-40 -left-24 -z-10 h-96 w-96 rounded-full bg-teal-300/10 blur-3xl" />
 
-        <div className="relative mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-24 lg:px-10">
+        <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-28">
           <div className="max-w-3xl">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-emerald-100">
-              <MessageCircle size={16} />
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-100">
+              <MessageSquare size={15} />
               Contact CuraNova
             </span>
 
             <h1 className="mt-7 font-serif text-4xl leading-tight text-white sm:text-5xl lg:text-6xl">
               We&apos;re Here to
-              <span className="block italic text-emerald-300">Help You.</span>
+              <span className="block text-emerald-300">Help You.</span>
             </h1>
 
             <p className="mt-6 max-w-2xl text-base leading-8 text-emerald-50/80 sm:text-lg">
-              Have a question about appointments, consultations, or your
-              account? Send us a message and our support team will be able to
-              review your request.
+              Have a question, need technical assistance, or want to learn more
+              about CuraNova? Send us a message and our support team can review
+              your request.
             </p>
 
-            <div className="mt-8 flex flex-wrap gap-3 text-sm text-emerald-50/80">
+            <div className="mt-8 flex flex-wrap gap-3 text-sm text-emerald-50/90">
               <span className="inline-flex items-center gap-2">
-                <ShieldCheck size={17} />
-                Secure request submission
+                <CheckCircle2 size={17} />
+                Support requests
               </span>
               <span className="inline-flex items-center gap-2">
-                <Clock3 size={17} />
-                Support request tracking ID
+                <ShieldAlert size={17} />
+                Patient-focused platform
               </span>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Contact details and form */}
-      <section className="mx-auto grid max-w-7xl gap-12 px-5 py-16 sm:px-8 lg:grid-cols-[0.8fr_1.2fr] lg:px-10 lg:py-24">
+      {/* CONTACT INFORMATION */}
+      <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:py-20">
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <article className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
+            <div className="inline-flex rounded-2xl bg-emerald-50 p-3 text-emerald-800">
+              <MessageSquare size={25} />
+            </div>
+            <h2 className="mt-5 text-lg font-bold text-slate-900">
+              Support Requests
+            </h2>
+            <p className="mt-3 text-sm leading-7 text-slate-600">
+              Submit your questions or technical issues through our secure
+              contact form.
+            </p>
+            <p className="mt-4 text-sm font-semibold text-emerald-800">
+              Available through this page
+            </p>
+          </article>
+
+          <article className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
+            <div className="inline-flex rounded-2xl bg-emerald-50 p-3 text-emerald-800">
+              <Clock3 size={25} />
+            </div>
+            <h2 className="mt-5 text-lg font-bold text-slate-900">
+              Request Review
+            </h2>
+            <p className="mt-3 text-sm leading-7 text-slate-600">
+              Every submitted message is stored as a support ticket for future
+              review by the platform team.
+            </p>
+            <p className="mt-4 text-sm font-semibold text-emerald-800">
+              Ticket-based support
+            </p>
+          </article>
+
+          <article className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
+            <div className="inline-flex rounded-2xl bg-emerald-50 p-3 text-emerald-800">
+              <Mail size={25} />
+            </div>
+            <h2 className="mt-5 text-lg font-bold text-slate-900">
+              Email Support
+            </h2>
+            <p className="mt-3 text-sm leading-7 text-slate-600">
+              Provide a valid email address so that your support request
+              contains a contact address.
+            </p>
+            <p className="mt-4 text-sm font-semibold text-emerald-800">
+              Email required in contact form
+            </p>
+          </article>
+        </div>
+      </section>
+
+      {/* CONTACT FORM */}
+      <section className="mx-auto grid max-w-7xl gap-10 px-5 pb-20 sm:px-8 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
         <div>
-          <span className="text-sm font-semibold uppercase tracking-[0.2em] text-emerald-700">
-            Get in Touch
+          <span className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">
+            Get In Touch
           </span>
 
-          <h2 className="mt-4 font-serif text-3xl leading-tight text-slate-900 sm:text-4xl">
-            Let&apos;s Start a Conversation
+          <h2 className="mt-4 font-serif text-3xl text-slate-900 sm:text-4xl">
+            Let&apos;s Start a Conversation.
           </h2>
 
-          <p className="mt-5 leading-8 text-slate-600">
-            Contact us for platform-related questions, technical assistance,
-            appointment support, or general inquiries.
+          <p className="mt-5 text-sm leading-8 text-slate-600 sm:text-base">
+            Whether you have a question about appointments, accounts, platform
+            features, or partnerships, send us the details.
           </p>
 
-          <div className="mt-10 space-y-5">
-            <article className="flex gap-4 rounded-2xl border border-slate-200 p-5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                <Mail size={22} />
-              </div>
-
-              <div>
-                <h3 className="font-semibold text-slate-900">Email Support</h3>
-                <p className="mt-1 text-sm leading-6 text-slate-600">
-                  Submit your email address through the contact form. We will
-                  have your contact details with the request.
-                </p>
-              </div>
-            </article>
-
-            <article className="flex gap-4 rounded-2xl border border-slate-200 p-5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                <Headphones size={22} />
-              </div>
-
-              <div>
-                <h3 className="font-semibold text-slate-900">
-                  Platform Support
-                </h3>
-                <p className="mt-1 text-sm leading-6 text-slate-600">
-                  For account, booking, payment, and technical questions, submit
-                  a support request.
-                </p>
-                <span className="mt-2 inline-flex rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
-                  Support hotline not yet configured
-                </span>
-              </div>
-            </article>
-
-            <article className="flex gap-4 rounded-2xl border border-slate-200 p-5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                <MapPin size={22} />
-              </div>
-
-              <div>
-                <h3 className="font-semibold text-slate-900">Service Region</h3>
-                <p className="mt-1 text-sm leading-6 text-slate-600">
-                  CuraNova is being developed as a digital healthcare platform
-                  for patients and healthcare professionals.
-                </p>
-                <a
-                  href="https://www.google.com/maps/search/?api=1&query=Bangladesh"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:text-emerald-800"
-                >
-                  Explore Bangladesh on Maps
-                  <ArrowRight size={15} />
-                </a>
-              </div>
-            </article>
-          </div>
-
-          {/* Emergency */}
-          <article className="mt-7 rounded-3xl border border-red-200 bg-red-50 p-6">
+          <div className="mt-9 rounded-3xl bg-[#073b35] p-7 text-white sm:p-8">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-100 text-red-700">
-                <ShieldAlert size={23} />
+              <div className="rounded-xl bg-white/10 p-3 text-emerald-200">
+                <HeartPulse size={25} />
               </div>
-
-              <div>
-                <h3 className="font-semibold text-red-900">
-                  Medical Emergency?
-                </h3>
-                <p className="mt-1 text-xs text-red-800">
-                  Do not use this contact form for emergencies.
-                </p>
-              </div>
+              <h3 className="text-lg font-bold">Need Medical Assistance?</h3>
             </div>
 
-            <p className="mt-5 text-sm leading-7 text-red-900/80">
-              If you are in Bangladesh and need urgent police, ambulance, or
-              fire service assistance, contact the National Emergency Service.
+            <p className="mt-5 text-sm leading-7 text-emerald-50/80">
+              For medical advice, Bangladesh&apos;s government health helpline
+              provides access to health-related guidance.
+            </p>
+
+            <a
+              href="tel:16263"
+              className="mt-6 flex items-center justify-between rounded-2xl border border-white/15 bg-white/10 p-4 transition hover:bg-white/15"
+            >
+              <div>
+                <p className="text-xs text-emerald-200">Health Batayon</p>
+                <p className="mt-1 text-2xl font-bold tracking-wider">16263</p>
+              </div>
+              <Phone size={23} className="text-emerald-200" />
+            </a>
+
+            <p className="mt-3 text-xs leading-6 text-emerald-100/60">
+              This is a government health helpline, not a CuraNova customer
+              support number.
+            </p>
+          </div>
+
+          <div className="mt-5 rounded-3xl border border-red-100 bg-red-50 p-7">
+            <div className="flex items-center gap-3 text-red-700">
+              <ShieldAlert size={25} />
+              <h3 className="text-lg font-bold">Emergency Assistance</h3>
+            </div>
+
+            <p className="mt-4 text-sm leading-7 text-red-800/80">
+              If you are facing an immediate emergency, do not wait for a
+              response from this website.
             </p>
 
             <a
               href="tel:999"
-              className="mt-5 inline-flex items-center gap-3 rounded-xl bg-red-700 px-5 py-3 font-semibold text-white transition hover:bg-red-800"
+              className="mt-5 inline-flex items-center gap-3 rounded-xl bg-red-600 px-5 py-3 text-white transition hover:bg-red-700"
             >
               <Phone size={18} />
-              Call Emergency 999
+              <span className="font-bold">Call 999</span>
+              <ArrowRight size={16} />
             </a>
 
-            <p className="mt-3 text-xs leading-5 text-red-800/80">
-              This is Bangladesh&apos;s national emergency service, not a
-              CuraNova-operated medical hotline.
+            <p className="mt-3 text-xs leading-6 text-red-700/70">
+              Bangladesh National Emergency Service.
             </p>
-          </article>
+          </div>
         </div>
 
-        {/* Contact Form */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_70px_-35px_rgba(15,23,42,0.25)] sm:p-9">
-          <div>
-            <span className="text-sm font-semibold uppercase tracking-[0.2em] text-emerald-700">
-              Send a Message
+        {/* FORM */}
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9">
+          <div className="mb-8">
+            <span className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">
+              Contact Form
             </span>
-
-            <h2 className="mt-3 text-2xl font-semibold text-slate-900">
-              How Can We Help?
+            <h2 className="mt-3 font-serif text-3xl text-slate-900">
+              Send Us a Message
             </h2>
-
-            <p className="mt-3 text-sm leading-7 text-slate-600">
-              Complete the form below. Your request will be saved securely as a
-              support ticket.
+            <p className="mt-3 text-sm leading-7 text-slate-500">
+              Complete the form below to create a support ticket.
             </p>
           </div>
 
           {successMessage && (
             <div
               role="status"
-              className="mt-7 rounded-2xl border border-emerald-200 bg-emerald-50 p-5"
+              className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-4"
             >
-              <div className="flex items-start gap-3">
-                <CheckCircle2
-                  size={22}
-                  className="mt-0.5 shrink-0 text-emerald-700"
-                />
-
+              <div className="flex items-start gap-3 text-emerald-800">
+                <CheckCircle2 size={21} className="mt-0.5 shrink-0" />
                 <div>
-                  <p className="font-semibold text-emerald-900">
-                    Request Submitted
-                  </p>
-                  <p className="mt-1 text-sm leading-6 text-emerald-800">
-                    {successMessage}
-                  </p>
-
+                  <p className="font-semibold">{successMessage}</p>
                   {ticketId && (
-                    <p className="mt-3 break-all rounded-lg bg-white px-3 py-2 text-xs font-medium text-emerald-900">
+                    <p className="mt-2 break-all text-xs">
                       Ticket ID: {ticketId}
                     </p>
                   )}
@@ -298,58 +288,56 @@ export default function ContactPage() {
           {errorMessage && (
             <div
               role="alert"
-              className="mt-7 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-800"
+              className="mb-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
             >
               {errorMessage}
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="mt-8 space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-5">
             <div className="grid gap-5 sm:grid-cols-2">
               <div>
                 <label
                   htmlFor="contact-name"
-                  className="mb-2 block text-sm font-medium text-slate-700"
+                  className="mb-2 block text-sm font-semibold text-slate-700"
                 >
                   Full Name
                 </label>
-
                 <input
                   id="contact-name"
                   name="name"
                   type="text"
-                  autoComplete="name"
                   required
                   minLength={2}
                   maxLength={100}
+                  autoComplete="name"
                   value={form.name}
                   onChange={(event) => handleChange("name", event.target.value)}
                   placeholder="Your full name"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:ring-4 focus:ring-emerald-600/10"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="contact-email"
-                  className="mb-2 block text-sm font-medium text-slate-700"
+                  className="mb-2 block text-sm font-semibold text-slate-700"
                 >
                   Email Address
                 </label>
-
                 <input
                   id="contact-email"
                   name="email"
                   type="email"
-                  autoComplete="email"
                   required
                   maxLength={254}
+                  autoComplete="email"
                   value={form.email}
                   onChange={(event) =>
                     handleChange("email", event.target.value)
                   }
                   placeholder="you@example.com"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:ring-4 focus:ring-emerald-600/10"
                 />
               </div>
             </div>
@@ -357,11 +345,10 @@ export default function ContactPage() {
             <div>
               <label
                 htmlFor="contact-subject"
-                className="mb-2 block text-sm font-medium text-slate-700"
+                className="mb-2 block text-sm font-semibold text-slate-700"
               >
                 Subject
               </label>
-
               <input
                 id="contact-subject"
                 name="subject"
@@ -373,117 +360,139 @@ export default function ContactPage() {
                 onChange={(event) =>
                   handleChange("subject", event.target.value)
                 }
-                placeholder="What is your message about?"
-                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+                placeholder="How can we help you?"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:ring-4 focus:ring-emerald-600/10"
               />
             </div>
 
             <div>
               <label
                 htmlFor="contact-message"
-                className="mb-2 block text-sm font-medium text-slate-700"
+                className="mb-2 block text-sm font-semibold text-slate-700"
               >
                 Message
               </label>
-
               <textarea
                 id="contact-message"
                 name="message"
                 required
                 minLength={10}
                 maxLength={5000}
-                rows={7}
+                rows={6}
                 value={form.message}
                 onChange={(event) =>
                   handleChange("message", event.target.value)
                 }
-                placeholder="Tell us how we can help..."
-                className="w-full resize-y rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm leading-7 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+                placeholder="Write your message here..."
+                className="w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-7 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:ring-4 focus:ring-emerald-600/10"
               />
-
               <p className="mt-2 text-right text-xs text-slate-400">
-                {form.message.length}/5000 characters
+                {form.message.length}/5000
               </p>
             </div>
 
             <button
               type="submit"
               disabled={isSubmitting}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 py-4 font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-800 px-6 py-4 text-sm font-bold text-white transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 size={19} className="animate-spin" />
-                  Submitting Request...
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                  Submitting...
                 </>
               ) : (
                 <>
+                  <Send size={17} />
                   Submit Support Request
-                  <Send size={18} />
                 </>
               )}
             </button>
 
-            <p className="text-center text-xs leading-6 text-slate-500">
-              Please do not include passwords, payment card details, or
-              unnecessary sensitive medical information in this form.
+            <p className="text-center text-xs leading-6 text-slate-400">
+              Please do not include passwords, payment credentials, or
+              unnecessary sensitive medical information.
             </p>
           </form>
         </div>
       </section>
 
-      {/* Map */}
-      <section className="bg-[#f5faf8] py-16 sm:py-20">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
-          <div className="mb-8 max-w-2xl">
-            <span className="text-sm font-semibold uppercase tracking-[0.2em] text-emerald-700">
-              Our Service Region
-            </span>
+      {/* MAP */}
+      <section className="border-t border-slate-200 bg-white py-16 sm:py-20">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+          <div className="grid gap-6 md:grid-cols-2 md:items-end">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">
+                Find Healthcare
+              </span>
+              <h2 className="mt-4 font-serif text-3xl text-slate-900 sm:text-4xl">
+                Explore Healthcare Locations
+              </h2>
+            </div>
 
-            <h2 className="mt-3 font-serif text-3xl text-slate-900 sm:text-4xl">
-              Healthcare Without Boundaries
-            </h2>
-
-            <p className="mt-4 text-sm leading-7 text-slate-600">
-              This map shows Bangladesh as a general geographic reference. It
-              does not represent a CuraNova office or clinic address.
+            <p className="text-sm leading-7 text-slate-600">
+              Explore healthcare facilities in Bangladesh. This map is a general
+              location search and does not represent a CuraNova office or
+              verified partner location.
             </p>
           </div>
 
-          <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+          <div className="mt-9 overflow-hidden rounded-3xl border border-slate-200 bg-slate-100">
             <iframe
-              title="Map of Bangladesh"
-              src="https://www.google.com/maps?q=Bangladesh&output=embed"
+              title="Explore healthcare locations in Bangladesh"
+              src="https://maps.google.com/maps?q=hospitals%20in%20Bangladesh&t=&z=6&ie=UTF8&iwloc=&output=embed"
               width="100%"
-              height="380"
+              height="420"
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
               className="block w-full"
             />
           </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+            <p className="flex items-center gap-2 text-xs text-slate-500">
+              <MapPin size={15} />
+              Bangladesh healthcare locations
+            </p>
+
+            <a
+              href="https://www.google.com/maps/search/hospitals+in+Bangladesh/"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
+            >
+              Open Google Maps
+              <ArrowRight size={16} />
+            </a>
+          </div>
         </div>
       </section>
 
-      {/* Bottom CTA */}
-      <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:px-10 lg:py-20">
-        <div className="flex flex-col items-start justify-between gap-7 rounded-3xl bg-emerald-50 p-8 sm:p-10 lg:flex-row lg:items-center">
+      {/* FINAL CTA */}
+      <section className="px-5 py-16 sm:px-8 sm:py-20">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-7 rounded-3xl bg-[#e8f3ed] p-8 text-center sm:p-12 md:flex-row md:text-left">
           <div>
-            <h2 className="font-serif text-3xl text-slate-900">
-              Looking for a Healthcare Specialist?
+            <div className="flex items-center justify-center gap-2 text-emerald-800 md:justify-start">
+              <Stethoscope size={20} />
+              <span className="text-xs font-bold uppercase tracking-[0.15em]">
+                CuraNova Healthcare
+              </span>
+            </div>
+            <h2 className="mt-4 font-serif text-3xl text-slate-900">
+              Looking for a Doctor?
             </h2>
-
-            <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
-              Explore available medical specialists and find a consultation
-              option that suits your needs.
+            <p className="mt-3 max-w-xl text-sm leading-7 text-slate-600">
+              Discover medical specialists and explore available healthcare
+              services.
             </p>
           </div>
 
           <Link
             href="/doctors"
-            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-emerald-700 px-6 py-4 font-semibold text-white transition hover:bg-emerald-800"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-emerald-800 px-6 py-4 text-sm font-bold text-white transition hover:bg-emerald-900"
           >
-            Find a Doctor
-            <ArrowRight size={18} />
+            Explore Doctors
+            <ArrowRight size={17} />
           </Link>
         </div>
       </section>
