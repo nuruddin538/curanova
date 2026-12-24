@@ -1,25 +1,23 @@
 import { Router } from "express";
 
 import authRoutes from "../modules/auth/auth.routes.js";
-import doctorRoutes from "../modules/doctors/doctor.routes.js";
-import departmentPublicRoutes from "../modules/departments/department.public.routes.js";
-
+import homeRoutes from "../modules/home/home.routes.js";
 import doctorApplicationRoutes from "./doctor-application.routes.js";
 import slotRoutes from "../modules/slots/slot.routes.js";
 import userProfileRoutes from "./user-profile.routes.js";
+import publicDoctorRoutes from "../modules/doctors/public-doctor.routes.js";
+import supportRoutes from "../modules/support/support.routes.js";
 
 const router = Router();
 
 router.use("/auth", authRoutes);
-
+router.use("/home", homeRoutes);
 router.use("/doctor-applications", doctorApplicationRoutes);
-
-router.use("/doctors", doctorRoutes);
-
-router.use("/departments", departmentPublicRoutes);
-
 router.use("/slots", slotRoutes);
-
 router.use("/user-profile", userProfileRoutes);
+// Public Support and Contact
+router.use("/support", supportRoutes);
+// Public doctors catalog
+router.use("/doctors", publicDoctorRoutes);
 
 export default router;
