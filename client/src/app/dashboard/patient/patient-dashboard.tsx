@@ -231,7 +231,7 @@ export default function PatientDashboardPage() {
     <main className="min-h-screen bg-[#F2F7F5] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <div className="mx-auto max-w-7xl space-y-7">
         {/* Dashboard Header */}
-        <section className="overflow-hidden rounded-3xl bg-gradient-to-r from-[#073B3A] via-[#075B53] to-[#0B806C] p-6 text-white shadow-lg sm:p-8 lg:p-10">
+        <section className="overflow-hidden rounded-3xl bg-linear-to-r from-[#073B3A] via-[#075B53] to-[#0B806C] p-6 text-white shadow-lg sm:p-8 lg:p-10">
           <div className="flex flex-col justify-between gap-7 md:flex-row md:items-center">
             <div className="max-w-xl">
               <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-medium text-emerald-50">
@@ -627,7 +627,7 @@ export default function PatientDashboardPage() {
             </div>
 
             {/* Health Reminder */}
-            <div className="rounded-2xl bg-gradient-to-br from-[#073B3A] to-[#087765] p-5 text-white shadow-sm">
+            <div className="rounded-2xl bg-linear-to-br from-[#073B3A] to-[#087765] p-5 text-white shadow-sm">
               <div className="flex items-center gap-2">
                 <HeartPulse size={21} />
                 <h2 className="font-bold">Stay Healthy</h2>
