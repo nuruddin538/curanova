@@ -5,9 +5,11 @@ export const updateUserProfileSchema = z
     phoneNumber: z
       .string()
       .trim()
-      .min(5, "Phone number must be at least 5 characters.")
       .max(20, "Phone number cannot exceed 20 characters.")
-      .regex(/^\+?[0-9\s()-]+$/, "Please provide a valid phone number.")
+      .regex(
+        /^(?:\+?[0-9\s()-]{5,20})?$/,
+        "Please provide a valid phone number."
+      )
       .optional(),
 
     bio: z
@@ -20,7 +22,7 @@ export const updateUserProfileSchema = z
       .string()
       .trim()
       .url("Please provide a valid avatar URL.")
-      .max(2048, "Avatar URL cannot exceed 2048 characters.")
+      .max(2048)
       .optional(),
   })
   .strict()

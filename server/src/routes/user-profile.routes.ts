@@ -5,17 +5,21 @@ import { authenticate } from "../middlewares/auth.middleware.js";
 import {
   getMyProfile,
   updateMyProfile,
+  uploadProfileAvatar,
 } from "../controllers/user-profile.controller.js";
 
 const router = Router();
 
-// All profile routes require authentication.
+// All profile endpoints require authentication.
 router.use(authenticate);
 
-// Get authenticated user's profile.
+// Current user's profile
 router.get("/me", getMyProfile);
 
-// Update authenticated user's profile.
+// Update phone number, bio, and avatar URL
 router.patch("/me", updateMyProfile);
+
+// Upload avatar to ImgBB
+router.post("/avatar", uploadProfileAvatar);
 
 export default router;
