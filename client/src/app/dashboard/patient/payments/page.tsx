@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ReceiptText,
@@ -59,29 +59,38 @@ export default function PatientPaymentsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  // No state update is performed before the first await.
-  // This keeps the effect compatible with react-hooks/set-state-in-effect.
-  const loadPayments = useCallback(async () => {
-    try {
-      const response = await getMyPayments(page, 10);
+  // Fetch payments whenever the current page changes.
+  useEffect(() => {
+    let isActive = true;
 
-      setPayments(response.data);
-      setPagination(response.pagination ?? null);
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Could not load payment history."
-      );
-    } finally {
-      setLoading(false);
-    }
+    getMyPayments(page, 10)
+      .then((response) => {
+        if (!isActive) return;
+
+        setPayments(response.data);
+        setPagination(response.pagination ?? null);
+      })
+      .catch((error: unknown) => {
+        if (!isActive) return;
+
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Could not load payment history."
+        );
+      })
+      .finally(() => {
+        if (!isActive) return;
+
+        setLoading(false);
+      });
+
+    return () => {
+      isActive = false;
+    };
   }, [page]);
 
-  useEffect(() => {
-    void loadPayments();
-  }, [loadPayments]);
-
+  // Refresh payments manually.
   const handleRefresh = async () => {
     try {
       setRefreshing(true);
@@ -103,10 +112,11 @@ export default function PatientPaymentsPage() {
     }
   };
 
+  // Change pagination page.
   const handlePageChange = (nextPage: number) => {
     if (
       nextPage < 1 ||
-      (pagination && nextPage > pagination.totalPages) ||
+      nextPage > (pagination?.totalPages ?? 1) ||
       nextPage === page
     ) {
       return;
@@ -119,14 +129,17 @@ export default function PatientPaymentsPage() {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl">
+        {/* Header */}
         <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <p className="text-sm font-semibold text-teal-700">
               PATIENT DASHBOARD
             </p>
+
             <h1 className="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">
               Payment History
             </h1>
+
             <p className="mt-2 text-sm text-slate-500">
               Review your consultation payments and receipts.
             </p>
@@ -136,13 +149,14 @@ export default function PatientPaymentsPage() {
             type="button"
             onClick={() => void handleRefresh()}
             disabled={loading || refreshing}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
             Refresh
           </button>
         </div>
 
+        {/* Loading */}
         {loading ? (
           <div className="space-y-4">
             {[1, 2, 3].map((item) => (
@@ -153,23 +167,28 @@ export default function PatientPaymentsPage() {
             ))}
           </div>
         ) : payments.length === 0 ? (
+          /* Empty state */
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-16 text-center">
             <Wallet className="mx-auto h-12 w-12 text-slate-300" />
+
             <h2 className="mt-4 text-lg font-bold text-slate-800">
               No payment records
             </h2>
+
             <p className="mt-2 text-sm text-slate-500">
               Your completed transactions will appear here.
             </p>
+
             <Link
               href="/doctors"
-              className="mt-6 inline-flex rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white hover:bg-teal-800"
+              className="mt-6 inline-flex rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800"
             >
               Find a Doctor
             </Link>
           </div>
         ) : (
           <>
+            {/* Payment list */}
             <div className="space-y-4">
               {payments.map((payment) => (
                 <article
@@ -189,6 +208,7 @@ export default function PatientPaymentsPage() {
                             payment.currency
                           )}
                         </h2>
+
                         <p className="mt-1 break-all text-xs text-slate-500">
                           Transaction: {payment.transactionId}
                         </p>
@@ -208,6 +228,7 @@ export default function PatientPaymentsPage() {
                   <div className="mt-5 grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-3">
                     <div>
                       <p className="text-xs text-slate-400">Payment provider</p>
+
                       <p className="mt-1 text-sm font-semibold capitalize text-slate-800">
                         {payment.provider}
                       </p>
@@ -215,6 +236,7 @@ export default function PatientPaymentsPage() {
 
                     <div>
                       <p className="text-xs text-slate-400">Transaction date</p>
+
                       <p className="mt-1 flex items-center gap-2 text-sm font-semibold text-slate-800">
                         <CalendarDays size={15} className="text-teal-700" />
                         {formatDate(payment.paidAt ?? payment.createdAt)}
@@ -225,12 +247,14 @@ export default function PatientPaymentsPage() {
                       <p className="text-xs text-slate-400">
                         Booking reference
                       </p>
+
                       <p className="mt-1 text-sm font-semibold text-slate-800">
                         {payment.appointment?.bookingReference ?? "—"}
                       </p>
                     </div>
                   </div>
 
+                  {/* Receipt */}
                   {payment.status === "paid" && (
                     <div className="mt-4 flex flex-col justify-between gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center">
                       <p className="text-xs text-slate-500">
@@ -253,6 +277,7 @@ export default function PatientPaymentsPage() {
               ))}
             </div>
 
+            {/* Pagination */}
             {pagination && pagination.totalPages > 1 && (
               <div className="mt-6 flex flex-col items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row">
                 <p className="text-sm text-slate-500">
@@ -265,7 +290,7 @@ export default function PatientPaymentsPage() {
                     type="button"
                     disabled={page <= 1 || loading}
                     onClick={() => handlePageChange(page - 1)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <ChevronLeft size={16} />
                     Previous
@@ -273,9 +298,9 @@ export default function PatientPaymentsPage() {
 
                   <button
                     type="button"
-                    disabled={loading || page >= (pagination?.totalPages ?? 1)}
+                    disabled={loading || page >= pagination.totalPages}
                     onClick={() => handlePageChange(page + 1)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Next
                     <ChevronRight size={16} />
