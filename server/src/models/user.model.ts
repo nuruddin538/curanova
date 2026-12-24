@@ -1,13 +1,21 @@
-import mongoose, { Schema, type HydratedDocument } from "mongoose";
+import mongoose, { Schema, type HydratedDocument, type Model } from "mongoose";
 
-import { USER_ROLES, ACCOUNT_STATUS } from "../config/constants.js";
+import {
+  USER_ROLES,
+  ACCOUNT_STATUS,
+  type UserRole,
+  type AccountStatus,
+} from "../config/constants.js";
 
 export interface IUser {
   authUserId: string;
 
-  role: "admin" | "doctor" | "operator" | "patient";
+  // Synced from Better Auth
+  name?: string;
+  email?: string;
 
-  status: "active" | "inactive" | "suspended" | "deleted";
+  role: UserRole;
+  status: AccountStatus;
 
   phoneNumber?: string;
   bio?: string;
@@ -25,6 +33,19 @@ const userSchema = new Schema<IUser>(
       type: String,
       required: true,
       trim: true,
+    },
+
+    name: {
+      type: String,
+      trim: true,
+      maxlength: 150,
+    },
+
+    email: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      maxlength: 254,
     },
 
     role: {
@@ -66,6 +87,7 @@ const userSchema = new Schema<IUser>(
   }
 );
 
+// Unique Better Auth user reference
 userSchema.index(
   { authUserId: 1 },
   {
@@ -74,6 +96,7 @@ userSchema.index(
   }
 );
 
+// Role and account status lookup
 userSchema.index(
   { role: 1, status: 1 },
   {
@@ -81,11 +104,9 @@ userSchema.index(
   }
 );
 
-const ExistingUserModel = mongoose.models.User as
-  | mongoose.Model<IUser>
-  | undefined;
-
-const User: mongoose.Model<IUser> =
-  ExistingUserModel ?? mongoose.model<IUser>("User", userSchema);
+// Prevent model recompilation
+const User: Model<IUser> =
+  (mongoose.models.User as Model<IUser> | undefined) ??
+  mongoose.model<IUser>("User", userSchema);
 
 export default User;

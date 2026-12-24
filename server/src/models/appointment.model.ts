@@ -292,7 +292,8 @@ appointmentSchema.index(
 // Prevent Model Recompilation
 // ============================================
 
-const Appointment =
-  models.Appointment || model<IAppointment>("Appointment", appointmentSchema);
+const Appointment: Model<IAppointment> =
+  (models.Appointment as Model<IAppointment> | undefined) ??
+  model<IAppointment>("Appointment", appointmentSchema);
 
 export default Appointment;
