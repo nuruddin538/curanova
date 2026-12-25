@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -37,20 +37,31 @@ function formatDate(date: string | null) {
   }).format(new Date(date));
 }
 
-export default function PatientPaymentReceiptPage() {
+function ReceiptLoading() {
+  return (
+    <main className="flex min-h-[70vh] items-center justify-center bg-slate-50">
+      <div className="text-center">
+        <LoaderCircle className="mx-auto h-9 w-9 animate-spin text-teal-700" />
+        <p className="mt-3 text-sm text-slate-500">Loading your receipt...</p>
+      </div>
+    </main>
+  );
+}
+
+function PatientPaymentReceiptContent() {
   const params = useParams<{ paymentId: string }>();
   const router = useRouter();
 
   const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const paymentId = params.paymentId;
+
   useEffect(() => {
     let mounted = true;
 
     async function loadReceipt() {
       try {
-        const paymentId = params.paymentId;
-
         if (!paymentId) {
           throw new Error("Payment ID is missing.");
         }
@@ -69,7 +80,9 @@ export default function PatientPaymentReceiptPage() {
           );
         }
       } finally {
-        if (mounted) setLoading(false);
+        if (mounted) {
+          setLoading(false);
+        }
       }
     }
 
@@ -78,21 +91,14 @@ export default function PatientPaymentReceiptPage() {
     return () => {
       mounted = false;
     };
-  }, [params.paymentId]);
+  }, [paymentId]);
 
   const handlePrint = () => {
     window.print();
   };
 
   if (loading) {
-    return (
-      <main className="flex min-h-[70vh] items-center justify-center bg-slate-50">
-        <div className="text-center">
-          <LoaderCircle className="mx-auto h-9 w-9 animate-spin text-teal-700" />
-          <p className="mt-3 text-sm text-slate-500">Loading your receipt...</p>
-        </div>
-      </main>
-    );
+    return <ReceiptLoading />;
   }
 
   if (!receipt) {
@@ -100,13 +106,16 @@ export default function PatientPaymentReceiptPage() {
       <main className="flex min-h-[70vh] items-center justify-center bg-slate-50 px-4">
         <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center">
           <ReceiptText className="mx-auto h-12 w-12 text-slate-300" />
+
           <h1 className="mt-4 text-xl font-bold text-slate-900">
             Receipt unavailable
           </h1>
+
           <p className="mt-2 text-sm text-slate-500">
             This receipt could not be found or is not available for this
             account.
           </p>
+
           <button
             type="button"
             onClick={() => router.back()}
@@ -151,9 +160,11 @@ export default function PatientPaymentReceiptPage() {
                 <p className="text-sm font-semibold tracking-widest text-teal-100">
                   CURANOVA
                 </p>
+
                 <h1 className="mt-2 text-2xl font-bold sm:text-3xl">
                   Payment Receipt
                 </h1>
+
                 <p className="mt-2 text-sm text-teal-100">
                   Official consultation payment record
                 </p>
@@ -161,6 +172,7 @@ export default function PatientPaymentReceiptPage() {
 
               <div className="flex items-center gap-2 self-start rounded-xl bg-white/10 px-4 py-3">
                 <CheckCircle2 size={22} />
+
                 <div>
                   <p className="text-xs text-teal-100">Payment status</p>
                   <p className="font-bold capitalize">{receipt.status}</p>
@@ -252,6 +264,7 @@ export default function PatientPaymentReceiptPage() {
                       <p className="mt-1 font-semibold text-slate-800">
                         {receipt.appointment.doctorName}
                       </p>
+
                       {receipt.appointment.doctorTitle && (
                         <p className="mt-1 text-xs text-slate-500">
                           {receipt.appointment.doctorTitle}
@@ -302,6 +315,7 @@ export default function PatientPaymentReceiptPage() {
               <p className="text-sm font-semibold text-slate-700">
                 Thank you for choosing CuraNova.
               </p>
+
               <p className="mt-2 text-xs leading-5 text-slate-500">
                 This is a computer-generated payment receipt. No physical
                 signature is required.
@@ -316,5 +330,13 @@ export default function PatientPaymentReceiptPage() {
         </p>
       </div>
     </main>
+  );
+}
+
+export default function PatientPaymentReceiptPage() {
+  return (
+    <Suspense fallback={<ReceiptLoading />}>
+      <PatientPaymentReceiptContent />
+    </Suspense>
   );
 }
