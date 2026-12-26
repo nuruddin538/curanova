@@ -7,6 +7,8 @@ import doctorApplicationRoutes from "./doctor-application.routes.js";
 import slotRoutes from "../modules/slots/slot.routes.js";
 import userProfileRoutes from "./user-profile.routes.js";
 import publicDoctorRoutes from "../modules/doctors/public-doctor.routes.js";
+import publicDepartmentRoutes from "../modules/departments/department.public.routes.js";
+import aiRoutes from "../modules/ai/ai.routes.js";
 import supportRoutes from "../modules/support/support.routes.js";
 import contactRoutes from "./contact.routes.js";
 import patientDashboardRoutes from "./patient-dashboard.routes.js";
@@ -31,19 +33,28 @@ router.use("/home", homeRoutes);
 router.use("/doctor-applications", doctorApplicationRoutes);
 router.use("/slots", slotRoutes);
 router.use("/user-profile", userProfileRoutes);
+
+// Public catalogs
+router.use("/doctors", publicDoctorRoutes);
+router.use("/departments", publicDepartmentRoutes);
+
+// AI Assistant
+router.use("/ai", aiRoutes);
+
 // Public Support and Contact
 router.use("/support", supportRoutes);
-// Public doctors catalog
-router.use("/doctors", publicDoctorRoutes);
-// Public Contact and Support Tickets
 router.use("/contact", contactRoutes);
+
+// Patient Dashboard
 router.use("/patient-dashboard", patientDashboardRoutes);
-// Existing API routes-এর সঙ্গে:
+
+// Operator Dashboard
 router.use("/operator-dashboard", operatorDashboardRoutes);
 router.use("/operator-context", operatorContextRoutes);
+
+// Admin Dashboard
 router.use("/admin/doctors", adminDoctorRoutes);
 router.use("/admin", adminOverviewRoutes);
-// Inside the existing router configuration:
 router.use("/admin/users", adminUserRoutes);
 router.use("/admin/departments", adminDepartmentRoutes);
 router.use("/admin/appointments", adminAppointmentRoutes);
@@ -51,7 +62,11 @@ router.use("/admin/payments", adminPaymentRoutes);
 router.use("/admin/support-tickets", adminSupportTicketRoutes);
 router.use("/admin/audit-logs", adminAuditLogRoutes);
 router.use("/admin/settings", adminSettingRoutes);
+
+// Public Settings
 router.use("/public/settings", publicSettingRoutes);
+
+// Appointments and Payments
 router.use("/appointments", appointmentRoutes);
 router.use("/payments", paymentRoutes);
 

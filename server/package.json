@@ -22,6 +22,7 @@
   "author": "CuraNova",
   "license": "ISC",
   "dependencies": {
+    "@google/genai": "^3.12.0",
     "better-auth": "^1.7.31",
     "cloudinary": "^2.12.1",
     "cors": "^2.8.6",
