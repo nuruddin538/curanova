@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   CheckCircle2,
   Clock3,
-  Headphones,
   HeartPulse,
   Mail,
   MapPin,
@@ -17,8 +16,24 @@ import {
   Stethoscope,
 } from "lucide-react";
 
+import {
+  getPublicSettings,
+  type PublicPlatformSettings,
+} from "@/lib/api/public-settings";
+
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
+
+const DEFAULT_SETTINGS: PublicPlatformSettings = {
+  platformName: "CuraNova",
+  supportEmail: "support@curanova.com",
+  supportPhone: "",
+  supportAddress: "",
+  supportHours: "",
+  healthDisclaimer:
+    "CuraNova provides general health information and does not replace professional medical advice, diagnosis, or treatment. In an emergency, contact your local emergency service.",
+  bookingPolicy: "",
+};
 
 interface TicketResponse {
   success: boolean;
@@ -38,11 +53,32 @@ const initialForm = {
 };
 
 export default function ContactPage() {
+  const [settings, setSettings] =
+    useState<PublicPlatformSettings>(DEFAULT_SETTINGS);
+
   const [form, setForm] = useState(initialForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [ticketId, setTicketId] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    getPublicSettings()
+      .then((response) => {
+        if (active && response.success && response.data?.settings) {
+          setSettings(response.data.settings);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error("Unable to load contact page settings:", error);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleChange = (field: keyof typeof initialForm, value: string) => {
     setForm((current) => ({
@@ -90,7 +126,6 @@ export default function ContactPage() {
 
   return (
     <main className="overflow-hidden bg-[#f8faf9] text-slate-800">
-      {/* HERO */}
       <section className="relative isolate overflow-hidden bg-[#073b35]">
         <div className="absolute -right-32 -top-32 -z-10 h-96 w-96 rounded-full bg-emerald-400/20 blur-3xl" />
         <div className="absolute -bottom-40 -left-24 -z-10 h-96 w-96 rounded-full bg-teal-300/10 blur-3xl" />
@@ -99,7 +134,7 @@ export default function ContactPage() {
           <div className="max-w-3xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-100">
               <MessageSquare size={15} />
-              Contact CuraNova
+              Contact {settings.platformName}
             </span>
 
             <h1 className="mt-7 font-serif text-4xl leading-tight text-white sm:text-5xl lg:text-6xl">
@@ -109,8 +144,8 @@ export default function ContactPage() {
 
             <p className="mt-6 max-w-2xl text-base leading-8 text-emerald-50/80 sm:text-lg">
               Have a question, need technical assistance, or want to learn more
-              about CuraNova? Send us a message and our support team can review
-              your request.
+              about {settings.platformName}? Send us a message and our support
+              team can review your request.
             </p>
 
             <div className="mt-8 flex flex-wrap gap-3 text-sm text-emerald-50/90">
@@ -127,41 +162,8 @@ export default function ContactPage() {
         </div>
       </section>
 
-      {/* CONTACT INFORMATION */}
       <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:py-20">
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          <article className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
-            <div className="inline-flex rounded-2xl bg-emerald-50 p-3 text-emerald-800">
-              <MessageSquare size={25} />
-            </div>
-            <h2 className="mt-5 text-lg font-bold text-slate-900">
-              Support Requests
-            </h2>
-            <p className="mt-3 text-sm leading-7 text-slate-600">
-              Submit your questions or technical issues through our secure
-              contact form.
-            </p>
-            <p className="mt-4 text-sm font-semibold text-emerald-800">
-              Available through this page
-            </p>
-          </article>
-
-          <article className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
-            <div className="inline-flex rounded-2xl bg-emerald-50 p-3 text-emerald-800">
-              <Clock3 size={25} />
-            </div>
-            <h2 className="mt-5 text-lg font-bold text-slate-900">
-              Request Review
-            </h2>
-            <p className="mt-3 text-sm leading-7 text-slate-600">
-              Every submitted message is stored as a support ticket for future
-              review by the platform team.
-            </p>
-            <p className="mt-4 text-sm font-semibold text-emerald-800">
-              Ticket-based support
-            </p>
-          </article>
-
           <article className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
             <div className="inline-flex rounded-2xl bg-emerald-50 p-3 text-emerald-800">
               <Mail size={25} />
@@ -169,18 +171,78 @@ export default function ContactPage() {
             <h2 className="mt-5 text-lg font-bold text-slate-900">
               Email Support
             </h2>
+            <p className="mt-3 break-words text-sm leading-7 text-slate-600">
+              Contact our support team by email.
+            </p>
+            {settings.supportEmail ? (
+              <a
+                href={`mailto:${settings.supportEmail}`}
+                className="mt-4 inline-block break-all text-sm font-semibold text-emerald-800 hover:underline"
+              >
+                {settings.supportEmail}
+              </a>
+            ) : (
+              <p className="mt-4 text-sm text-slate-500">
+                Email information unavailable.
+              </p>
+            )}
+          </article>
+
+          <article className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
+            <div className="inline-flex rounded-2xl bg-emerald-50 p-3 text-emerald-800">
+              <Phone size={25} />
+            </div>
+            <h2 className="mt-5 text-lg font-bold text-slate-900">
+              Phone Support
+            </h2>
             <p className="mt-3 text-sm leading-7 text-slate-600">
-              Provide a valid email address so that your support request
-              contains a contact address.
+              Reach our support team using the official contact number.
+            </p>
+            {settings.supportPhone ? (
+              <a
+                href={`tel:${settings.supportPhone.replace(/[^\d+]/g, "")}`}
+                className="mt-4 inline-block text-sm font-semibold text-emerald-800 hover:underline"
+              >
+                {settings.supportPhone}
+              </a>
+            ) : (
+              <p className="mt-4 text-sm text-slate-500">
+                Phone information unavailable.
+              </p>
+            )}
+          </article>
+
+          <article className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
+            <div className="inline-flex rounded-2xl bg-emerald-50 p-3 text-emerald-800">
+              <Clock3 size={25} />
+            </div>
+            <h2 className="mt-5 text-lg font-bold text-slate-900">
+              Support Hours
+            </h2>
+            <p className="mt-3 text-sm leading-7 text-slate-600">
+              Our published support availability.
             </p>
             <p className="mt-4 text-sm font-semibold text-emerald-800">
-              Email required in contact form
+              {settings.supportHours || "Please contact us for availability."}
             </p>
           </article>
         </div>
+
+        {settings.supportAddress && (
+          <div className="mt-6 flex items-start gap-4 rounded-2xl border border-slate-200 bg-white p-6">
+            <span className="rounded-xl bg-emerald-50 p-3 text-emerald-800">
+              <MapPin size={22} />
+            </span>
+            <div>
+              <h3 className="font-bold text-slate-900">Support Address</h3>
+              <p className="mt-2 text-sm leading-7 text-slate-600">
+                {settings.supportAddress}
+              </p>
+            </div>
+          </div>
+        )}
       </section>
 
-      {/* CONTACT FORM */}
       <section className="mx-auto grid max-w-7xl gap-10 px-5 pb-20 sm:px-8 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
         <div>
           <span className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">
@@ -221,8 +283,9 @@ export default function ContactPage() {
             </a>
 
             <p className="mt-3 text-xs leading-6 text-emerald-100/60">
-              This is a government health helpline, not a CuraNova customer
-              support number.
+              This is a government health helpline, not a{" "}
+              {settings.platformName}
+              customer support number.
             </p>
           </div>
 
@@ -252,7 +315,6 @@ export default function ContactPage() {
           </div>
         </div>
 
-        {/* FORM */}
         <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9">
           <div className="mb-8">
             <span className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">
@@ -417,7 +479,6 @@ export default function ContactPage() {
         </div>
       </section>
 
-      {/* MAP */}
       <section className="border-t border-slate-200 bg-white py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="grid gap-6 md:grid-cols-2 md:items-end">
@@ -432,8 +493,8 @@ export default function ContactPage() {
 
             <p className="text-sm leading-7 text-slate-600">
               Explore healthcare facilities in Bangladesh. This map is a general
-              location search and does not represent a CuraNova office or
-              verified partner location.
+              location search and does not represent a {settings.platformName}
+              office or verified partner location.
             </p>
           </div>
 
@@ -468,14 +529,13 @@ export default function ContactPage() {
         </div>
       </section>
 
-      {/* FINAL CTA */}
       <section className="px-5 py-16 sm:px-8 sm:py-20">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-7 rounded-3xl bg-[#e8f3ed] p-8 text-center sm:p-12 md:flex-row md:text-left">
           <div>
             <div className="flex items-center justify-center gap-2 text-emerald-800 md:justify-start">
               <Stethoscope size={20} />
               <span className="text-xs font-bold uppercase tracking-[0.15em]">
-                CuraNova Healthcare
+                {settings.platformName} Healthcare
               </span>
             </div>
             <h2 className="mt-4 font-serif text-3xl text-slate-900">
