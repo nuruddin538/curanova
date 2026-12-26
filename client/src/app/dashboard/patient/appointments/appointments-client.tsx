@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+
 import {
   CalendarDays,
   Clock3,
@@ -13,6 +14,7 @@ import {
   XCircle,
   RefreshCw,
 } from "lucide-react";
+
 import { toast } from "sonner";
 
 import {
@@ -68,14 +70,17 @@ function StatusBadge({ status }: { status: string }) {
 
 export default function PatientAppointmentsPage() {
   const [appointments, setAppointments] = useState<PatientAppointment[]>([]);
+
   const [pagination, setPagination] = useState<Pagination | null>(null);
+
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
-  // Load appointments whenever the current page changes.
   useEffect(() => {
     let cancelled = false;
 
@@ -139,7 +144,6 @@ export default function PatientAppointmentsPage() {
       toast.success("Appointment cancelled successfully.");
       setConfirmingId(null);
 
-      // Reload the current page after cancellation.
       const response = await getMyAppointments(page, 10);
 
       setAppointments(response.data);
@@ -338,6 +342,18 @@ export default function PatientAppointmentsPage() {
 
                     {appointment.status === "pending" && (
                       <div className="flex flex-col gap-2 sm:flex-row">
+                        {(appointment.paymentStatus === "unpaid" ||
+                          appointment.paymentStatus === "failed") && (
+                          <Link
+                            href={`/dashboard/patient/payments/checkout?appointmentId=${encodeURIComponent(
+                              appointment.id
+                            )}`}
+                            className="inline-flex items-center justify-center rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800"
+                          >
+                            Pay now
+                          </Link>
+                        )}
+
                         {confirmingId === appointment.id ? (
                           <>
                             <span className="self-center text-sm text-slate-600">

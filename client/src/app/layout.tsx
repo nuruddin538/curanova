@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 
@@ -37,7 +38,17 @@ export default function RootLayout({ children }: RootLayoutProps) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
-        <AuthProvider>{children}</AuthProvider>
+        <Suspense
+          fallback={
+            <div
+              className="min-h-screen"
+              role="status"
+              aria-label="Loading CuraNova"
+            />
+          }
+        >
+          <AuthProvider>{children}</AuthProvider>
+        </Suspense>
 
         <Toaster position="top-right" richColors closeButton duration={3500} />
       </body>
