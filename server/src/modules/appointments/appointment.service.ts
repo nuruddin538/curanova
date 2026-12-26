@@ -9,15 +9,19 @@ import Appointment, {
 
 import Doctor from "../../models/doctor.model.js";
 import Slot, { SLOT_STATUS } from "../../models/slot.model.js";
+import DoctorBookingLock from "../../models/doctor-booking-lock.model.js";
 
 import { DOCTOR_VERIFICATION_STATUS } from "../../config/constants.js";
 
 import { reserveSlot } from "../slots/slot.service.js";
-
 import type { CreateAppointmentInput } from "./appointment.validation.js";
 
+// ============================================
+// Booking Error
+// ============================================
+
 export class AppointmentBookingError extends Error {
-  public readonly statusCode: number;
+  statusCode: number;
 
   constructor(message: string, statusCode = 400) {
     super(message);
@@ -26,17 +30,155 @@ export class AppointmentBookingError extends Error {
   }
 }
 
+// ============================================
+// Input Types
+// ============================================
+
 interface BookAppointmentOptions {
   patientId: string;
   input: CreateAppointmentInput;
 }
+
+// ============================================
+// Date Helpers
+// ============================================
+
+const getUtcDayRange = (
+  date: Date
+): {
+  dayStart: Date;
+  dayEnd: Date;
+} => {
+  const dayStart = new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+  );
+
+  const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+
+  return { dayStart, dayEnd };
+};
+
+// ============================================
+// Doctor Booking Lock
+// ============================================
+
+const acquireDoctorBookingLock = async ({
+  doctorId,
+  date,
+  session,
+}: {
+  doctorId: Types.ObjectId;
+  date: Date;
+  session: mongoose.ClientSession;
+}): Promise<void> => {
+  const { dayStart } = getUtcDayRange(date);
+
+  await DoctorBookingLock.updateOne(
+    {
+      doctorId,
+      date: dayStart,
+    },
+    {
+      $setOnInsert: {
+        doctorId,
+        date: dayStart,
+      },
+      $inc: {
+        version: 1,
+      },
+    },
+    {
+      upsert: true,
+      setDefaultsOnInsert: true,
+      session,
+    }
+  ).exec();
+};
+
+// ============================================
+// Overlapping Appointment Detection
+// ============================================
+
+const hasOverlappingAppointment = async ({
+  doctorId,
+  requestedSlot,
+  session,
+}: {
+  doctorId: Types.ObjectId;
+  requestedSlot: {
+    date: Date;
+    startTime: string;
+    endTime: string;
+  };
+  session: mongoose.ClientSession;
+}): Promise<boolean> => {
+  const { dayStart, dayEnd } = getUtcDayRange(requestedSlot.date);
+
+  const activeAppointments = await Appointment.find({
+    doctorId,
+    appointmentDate: {
+      $gte: dayStart,
+      $lt: dayEnd,
+    },
+    status: {
+      $in: [
+        APPOINTMENT_STATUS.PENDING,
+        APPOINTMENT_STATUS.CONFIRMED,
+        APPOINTMENT_STATUS.IN_PROGRESS,
+      ],
+    },
+  })
+    .select("slotId")
+    .session(session)
+    .lean()
+    .exec();
+
+  if (activeAppointments.length === 0) {
+    return false;
+  }
+
+  const existingSlotIds = activeAppointments
+    .map((appointment) => appointment.slotId)
+    .filter((slotId) => slotId != null);
+
+  if (existingSlotIds.length === 0) {
+    return false;
+  }
+
+  const existingSlots = await Slot.find({
+    _id: {
+      $in: existingSlotIds,
+    },
+  })
+    .select("startTime endTime")
+    .session(session)
+    .lean()
+    .exec();
+
+  return existingSlots.some(
+    (existingSlot) =>
+      existingSlot.startTime < requestedSlot.endTime &&
+      existingSlot.endTime > requestedSlot.startTime
+  );
+};
+
+// ============================================
+// Book Appointment
+// ============================================
 
 export const bookAppointment = async ({
   patientId,
   input,
 }: BookAppointmentOptions): Promise<AppointmentDocument> => {
   if (!Types.ObjectId.isValid(patientId)) {
-    throw new AppointmentBookingError("Invalid patient profile.", 401);
+    throw new AppointmentBookingError("Invalid patient account.", 401);
+  }
+
+  if (!Types.ObjectId.isValid(input.slotId)) {
+    throw new AppointmentBookingError(
+      "Please select a valid appointment slot.",
+      400
+    );
   }
 
   const patientObjectId = new Types.ObjectId(patientId);
@@ -48,6 +190,10 @@ export const bookAppointment = async ({
 
   try {
     await session.withTransaction(async () => {
+      createdAppointment = null;
+
+      // 1. Find requested slot
+
       const slot = await Slot.findById(slotObjectId).session(session).exec();
 
       if (!slot || !slot.isActive || slot.status !== SLOT_STATUS.AVAILABLE) {
@@ -57,21 +203,20 @@ export const bookAppointment = async ({
         );
       }
 
-      const today = new Date();
-      const todayUtc = new Date(
-        Date.UTC(
-          today.getUTCFullYear(),
-          today.getUTCMonth(),
-          today.getUTCDate()
-        )
-      );
+      // 2. Prevent past-date booking
 
-      if (slot.date < todayUtc) {
+      const { dayStart } = getUtcDayRange(slot.date);
+
+      const { dayStart: todayStart } = getUtcDayRange(new Date());
+
+      if (dayStart.getTime() < todayStart.getTime()) {
         throw new AppointmentBookingError(
-          "Appointments cannot be booked for past dates.",
+          "You cannot book an appointment for a past date.",
           400
         );
       }
+
+      // 3. Validate doctor
 
       const doctor = await Doctor.findById(slot.doctorId)
         .session(session)
@@ -90,14 +235,43 @@ export const bookAppointment = async ({
 
       if (!doctor.consultationModes.includes(slot.consultationMode)) {
         throw new AppointmentBookingError(
-          "This consultation mode is no longer available.",
+          "This doctor does not support the selected consultation mode.",
           409
         );
       }
 
+      // 4. Acquire doctor/day booking lock
+
+      await acquireDoctorBookingLock({
+        doctorId: doctor._id,
+        date: slot.date,
+        session,
+      });
+
+      // 5. Check overlapping appointments
+
+      const overlappingAppointment = await hasOverlappingAppointment({
+        doctorId: doctor._id,
+        requestedSlot: {
+          date: slot.date,
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+        },
+        session,
+      });
+
+      if (overlappingAppointment) {
+        throw new AppointmentBookingError(
+          "This doctor already has an appointment during the selected time. Please choose another slot.",
+          409
+        );
+      }
+
+      // 6. Prepare appointment data
+
       const bookingReference = `CN-${randomUUID()
         .replace(/-/g, "")
-        .slice(0, 20)
+        .slice(0, 12)
         .toUpperCase()}`;
 
       const appointmentData = {
@@ -109,22 +283,20 @@ export const bookAppointment = async ({
         appointmentDate: slot.date,
         consultationMode: slot.consultationMode,
         consultationFee: slot.consultationFee,
-        currency: "BDT" as const,
+        currency: "BDT",
         status: APPOINTMENT_STATUS.PENDING,
         paymentStatus: APPOINTMENT_PAYMENT_STATUS.UNPAID,
-        ...(input.symptoms ? { symptoms: input.symptoms } : {}),
-        ...(input.patientNotes ? { patientNotes: input.patientNotes } : {}),
+        symptoms: input.symptoms ?? "",
+        patientNotes: input.patientNotes ?? "",
       };
 
-      const appointments = await Appointment.create([appointmentData], {
-        session,
-      });
+      // 7. Create appointment
 
-      const appointment = appointments[0];
+      const appointment = new Appointment(appointmentData);
 
-      if (!appointment) {
-        throw new Error("Appointment could not be created.");
-      }
+      await appointment.save({ session });
+
+      // 8. Atomically reserve requested slot
 
       const reservedSlot = await reserveSlot({
         slotId: slot._id.toString(),
@@ -135,7 +307,7 @@ export const bookAppointment = async ({
 
       if (!reservedSlot) {
         throw new AppointmentBookingError(
-          "This slot has already been booked. Please choose another slot.",
+          "This appointment slot has already been reserved. Please select another slot.",
           409
         );
       }
@@ -144,23 +316,23 @@ export const bookAppointment = async ({
     });
 
     if (!createdAppointment) {
-      throw new Error("Appointment transaction was not completed.");
+      throw new Error("Appointment booking could not be completed.");
     }
 
-    return createdAppointment;
+    return createdAppointment as AppointmentDocument;
   } catch (error) {
     if (error instanceof AppointmentBookingError) {
       throw error;
     }
 
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      error.code === 11000
-    ) {
+    const mongoError = error as {
+      code?: number;
+      message?: string;
+    };
+
+    if (mongoError.code === 11000) {
       throw new AppointmentBookingError(
-        "This appointment slot has already been reserved.",
+        "The doctor's schedule or selected slot has just been updated. Please refresh the available slots and try again.",
         409
       );
     }

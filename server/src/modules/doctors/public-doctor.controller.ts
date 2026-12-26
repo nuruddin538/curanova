@@ -13,6 +13,8 @@ interface BetterAuthUser {
   image?: string;
 }
 
+type DoctorSort = Record<string, 1 | -1>;
+
 const getDatabase = () => {
   const database = mongoose.connection.db;
 
@@ -26,88 +28,194 @@ const getDatabase = () => {
 const escapeRegex = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const parseNumber = (value: unknown, fallback: number): number => {
+const getQueryString = (value: unknown): string => {
+  return typeof value === "string" ? value.trim() : "";
+};
+
+const parseNumericQuery = (value: unknown): number | undefined => {
+  if (value === undefined || value === "") {
+    return undefined;
+  }
+
+  if (typeof value !== "string" && typeof value !== "number") {
+    return Number.NaN;
+  }
+
   const parsed = Number(value);
 
-  return Number.isFinite(parsed) ? parsed : fallback;
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+};
+
+const sendBadRequest = (
+  res: Parameters<RequestHandler>[1],
+  message: string
+) => {
+  res.status(400).json({
+    success: false,
+    message,
+  });
 };
 
 export const getAllDoctors: RequestHandler = async (req, res, next) => {
   try {
-    const page = Math.max(1, Math.floor(parseNumber(req.query.page, 1)));
+    // ============================================
+    // PAGINATION
+    // ============================================
 
-    const limit = Math.min(
-      24,
-      Math.max(1, Math.floor(parseNumber(req.query.limit, 12)))
-    );
+    const requestedPage = parseNumericQuery(req.query.page);
+    const requestedLimit = parseNumericQuery(req.query.limit);
 
-    const search =
-      typeof req.query.search === "string"
-        ? req.query.search.trim().slice(0, 100)
-        : "";
+    if (
+      requestedPage !== undefined &&
+      (!Number.isInteger(requestedPage) || requestedPage < 1)
+    ) {
+      sendBadRequest(res, "Page must be a positive integer.");
+      return;
+    }
 
-    const department =
-      typeof req.query.department === "string"
-        ? req.query.department.trim()
-        : "";
+    if (
+      requestedLimit !== undefined &&
+      (!Number.isInteger(requestedLimit) || requestedLimit < 1)
+    ) {
+      sendBadRequest(res, "Limit must be a positive integer.");
+      return;
+    }
 
-    const city =
-      typeof req.query.city === "string"
-        ? req.query.city.trim().slice(0, 100)
-        : "";
+    const page = requestedPage ?? 1;
+    const limit = Math.min(requestedLimit ?? 12, 24);
+    const skip = (page - 1) * limit;
 
-    const minFee = Math.max(0, parseNumber(req.query.minFee, 0));
+    // ============================================
+    // SEARCH AND FILTER PARAMETERS
+    // ============================================
 
-    const maxFee = Math.max(
-      0,
-      parseNumber(req.query.maxFee, Number.MAX_SAFE_INTEGER)
-    );
+    const search = getQueryString(req.query.search).slice(0, 100);
 
-    const minRating = Math.min(
-      5,
-      Math.max(0, parseNumber(req.query.minRating, 0))
-    );
+    const department = getQueryString(req.query.department);
 
-    const sort = typeof req.query.sort === "string" ? req.query.sort : "rating";
+    // Support both location and city for backward compatibility.
+    const location = (
+      getQueryString(req.query.location) || getQueryString(req.query.city)
+    ).slice(0, 100);
+
+    const minFee = parseNumericQuery(req.query.minFee);
+    const maxFee = parseNumericQuery(req.query.maxFee);
+    const minRating = parseNumericQuery(req.query.minRating);
+
+    if (minFee !== undefined && (!Number.isFinite(minFee) || minFee < 0)) {
+      sendBadRequest(
+        res,
+        "Minimum consultation fee must be a valid non-negative number."
+      );
+      return;
+    }
+
+    if (maxFee !== undefined && (!Number.isFinite(maxFee) || maxFee < 0)) {
+      sendBadRequest(
+        res,
+        "Maximum consultation fee must be a valid non-negative number."
+      );
+      return;
+    }
+
+    if (minFee !== undefined && maxFee !== undefined && minFee > maxFee) {
+      sendBadRequest(
+        res,
+        "Minimum consultation fee cannot exceed maximum consultation fee."
+      );
+      return;
+    }
+
+    if (
+      minRating !== undefined &&
+      (!Number.isFinite(minRating) || minRating < 0 || minRating > 5)
+    ) {
+      sendBadRequest(res, "Minimum rating must be between 0 and 5.");
+      return;
+    }
+
+    // ============================================
+    // SORTING
+    // ============================================
+
+    const sort = getQueryString(req.query.sort) || "rating";
+
+    const sortOptions: Record<string, DoctorSort> = {
+      rating: {
+        averageRating: -1,
+        totalReviews: -1,
+      },
+      experience: {
+        experienceYears: -1,
+        averageRating: -1,
+      },
+      "fee-low": {
+        "consultationFees.online": 1,
+      },
+      "fee-high": {
+        "consultationFees.online": -1,
+      },
+      reviews: {
+        totalReviews: -1,
+        averageRating: -1,
+      },
+    };
+
+    if (!Object.prototype.hasOwnProperty.call(sortOptions, sort)) {
+      sendBadRequest(
+        res,
+        "Invalid sorting option. Use rating, experience, fee-low, fee-high, or reviews."
+      );
+      return;
+    }
+
+    const sortOption = sortOptions[sort];
+
+    // ============================================
+    // COMPOUND DOCTOR FILTER
+    // ============================================
 
     const filter: Record<string, unknown> = {
       verificationStatus: DOCTOR_VERIFICATION_STATUS.APPROVED,
       isAcceptingPatients: true,
       "consultationFees.online": {
-        $gte: minFee,
-        $lte: maxFee,
+        $gte: minFee ?? 0,
+        $lte: maxFee ?? Number.MAX_SAFE_INTEGER,
       },
       averageRating: {
-        $gte: minRating,
+        $gte: minRating ?? 0,
       },
     };
 
-    // Search by department
+    // ============================================
+    // DEPARTMENT FILTER
+    // ============================================
+
     if (department) {
       if (!Types.ObjectId.isValid(department)) {
-        res.status(400).json({
-          success: false,
-          message: "Invalid department filter.",
-        });
+        sendBadRequest(res, "Invalid department filter.");
         return;
       }
 
       filter.departmentIds = new Types.ObjectId(department);
     }
 
-    // Search by city using clinic location data.
-    if (city) {
-      const cityRegex = new RegExp(escapeRegex(city), "i");
+    // ============================================
+    // LOCATION FILTER
+    // ============================================
+
+    if (location) {
+      const locationRegex = new RegExp(escapeRegex(location), "i");
 
       const clinics = await getDatabase()
         .collection("clinics")
         .find(
           {
             $or: [
-              { city: cityRegex },
-              { address: cityRegex },
-              { "location.city": cityRegex },
-              { "location.address": cityRegex },
+              { city: locationRegex },
+              { address: locationRegex },
+              { "location.city": locationRegex },
+              { "location.address": locationRegex },
             ],
           },
           {
@@ -121,7 +229,7 @@ export const getAllDoctors: RequestHandler = async (req, res, next) => {
       if (clinicIds.length === 0) {
         res.status(200).json({
           success: true,
-          message: "No doctors found for this city.",
+          message: "No doctors found for this location.",
           data: [],
           pagination: {
             page,
@@ -138,7 +246,10 @@ export const getAllDoctors: RequestHandler = async (req, res, next) => {
       };
     }
 
-    // Search doctor names through Better Auth users.
+    // ============================================
+    // TEXT SEARCH
+    // ============================================
+
     if (search) {
       const searchRegex = new RegExp(escapeRegex(search), "i");
 
@@ -181,13 +292,13 @@ export const getAllDoctors: RequestHandler = async (req, res, next) => {
         { professionalTitle: searchRegex },
       ];
 
-      if (profileIds.length) {
+      if (profileIds.length > 0) {
         searchConditions.push({
           userId: { $in: profileIds },
         });
       }
 
-      if (departmentIds.length) {
+      if (departmentIds.length > 0) {
         searchConditions.push({
           departmentIds: { $in: departmentIds },
         });
@@ -196,32 +307,9 @@ export const getAllDoctors: RequestHandler = async (req, res, next) => {
       filter.$or = searchConditions;
     }
 
-    let sortOption: Record<string, 1 | -1> = {
-      averageRating: -1,
-      totalReviews: -1,
-    };
-
-    if (sort === "experience") {
-      sortOption = {
-        experienceYears: -1,
-        averageRating: -1,
-      };
-    } else if (sort === "fee-low") {
-      sortOption = {
-        "consultationFees.online": 1,
-      };
-    } else if (sort === "fee-high") {
-      sortOption = {
-        "consultationFees.online": -1,
-      };
-    } else if (sort === "reviews") {
-      sortOption = {
-        totalReviews: -1,
-        averageRating: -1,
-      };
-    }
-
-    const skip = (page - 1) * limit;
+    // ============================================
+    // DATABASE QUERY + PAGINATION
+    // ============================================
 
     const [doctors, total] = await Promise.all([
       Doctor.find(filter)
@@ -245,6 +333,10 @@ export const getAllDoctors: RequestHandler = async (req, res, next) => {
 
       Doctor.countDocuments(filter).exec(),
     ]);
+
+    // ============================================
+    // BETTER AUTH USER INFORMATION
+    // ============================================
 
     const authUserIds = doctors
       .map((doctor) => {
@@ -277,6 +369,10 @@ export const getAllDoctors: RequestHandler = async (req, res, next) => {
 
     const authUserMap = new Map(authUsers.map((user) => [user._id, user]));
 
+    // ============================================
+    // RESPONSE TRANSFORMATION
+    // ============================================
+
     const data = doctors.map((doctor) => {
       const profile = doctor.userId as unknown as {
         authUserId?: string;
@@ -305,15 +401,30 @@ export const getAllDoctors: RequestHandler = async (req, res, next) => {
       };
     });
 
+    // ============================================
+    // FINAL RESPONSE
+    // ============================================
+
     res.status(200).json({
       success: true,
       message: "Doctors retrieved successfully.",
       data,
+      filters: {
+        search: search || null,
+        department: department || null,
+        location: location || null,
+        minFee: minFee ?? null,
+        maxFee: maxFee ?? null,
+        minRating: minRating ?? null,
+        sort,
+      },
       pagination: {
         page,
         limit,
         total,
         totalPages: Math.ceil(total / limit),
+        hasNextPage: page * limit < total,
+        hasPreviousPage: page > 1,
       },
     });
   } catch (error) {

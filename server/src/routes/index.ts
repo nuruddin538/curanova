@@ -1,5 +1,9 @@
 import { Router } from "express";
 
+import { USER_ROLES } from "../config/constants.js";
+import { authenticate } from "../middlewares/auth.middleware.js";
+import { authorize } from "../middlewares/role.middleware.js";
+
 import adminPaymentRoutes from "./admin-payment.routes.js";
 import authRoutes from "../modules/auth/auth.routes.js";
 import homeRoutes from "../modules/home/home.routes.js";
@@ -14,6 +18,7 @@ import contactRoutes from "./contact.routes.js";
 import patientDashboardRoutes from "./patient-dashboard.routes.js";
 import operatorDashboardRoutes from "./operator-dashboard.routes.js";
 import operatorContextRoutes from "./operator-context.routes.js";
+import operatorAnalyticsRoutes from "./operator-analytics.routes.js";
 import adminDoctorRoutes from "./admin-doctor.routes.js";
 import adminOverviewRoutes from "./admin-overview.routes.js";
 import adminUserRoutes from "./admin-user.routes.js";
@@ -28,31 +33,84 @@ import paymentRoutes from "../modules/payments/payment.routes.js";
 
 const router = Router();
 
-router.use("/auth", authRoutes);
-router.use("/home", homeRoutes);
-router.use("/doctor-applications", doctorApplicationRoutes);
-router.use("/slots", slotRoutes);
-router.use("/user-profile", userProfileRoutes);
+// ============================================
+// Authentication
+// ============================================
 
-// Public catalogs
+router.use("/auth", authRoutes);
+
+// ============================================
+// Public Routes
+// ============================================
+
+router.use("/home", homeRoutes);
 router.use("/doctors", publicDoctorRoutes);
 router.use("/departments", publicDepartmentRoutes);
-
-// AI Assistant
-router.use("/ai", aiRoutes);
-
-// Public Support and Contact
 router.use("/support", supportRoutes);
 router.use("/contact", contactRoutes);
+router.use("/public/settings", publicSettingRoutes);
 
+// ============================================
+// Doctor Applications
+// ============================================
+
+router.use("/doctor-applications", doctorApplicationRoutes);
+
+// ============================================
+// User Profile
+// ============================================
+
+router.use("/user-profile", authenticate, userProfileRoutes);
+
+// ============================================
+// AI Assistant
+// ============================================
+
+router.use("/ai", aiRoutes);
+
+// ============================================
 // Patient Dashboard
+// ============================================
+
 router.use("/patient-dashboard", patientDashboardRoutes);
 
+// ============================================
 // Operator Dashboard
+// ============================================
+
 router.use("/operator-dashboard", operatorDashboardRoutes);
 router.use("/operator-context", operatorContextRoutes);
 
-// Admin Dashboard
+// ============================================
+// Operator Analytics
+// GET /api/v1/analytics/operator
+// ============================================
+
+router.use("/analytics", operatorAnalyticsRoutes);
+
+// ============================================
+// Appointments and Slots
+// ============================================
+
+router.use("/appointments", authenticate, appointmentRoutes);
+router.use("/slots", authenticate, slotRoutes);
+
+// ============================================
+// Payments
+// ============================================
+
+// Payment gateway callbacks/webhooks may need public access.
+// Individual payment routes must enforce authentication
+// wherever required.
+
+router.use("/payments", paymentRoutes);
+
+// ============================================
+// Admin Routes
+// ============================================
+
+router.use("/admin", authenticate, authorize(USER_ROLES.ADMIN));
+
 router.use("/admin/doctors", adminDoctorRoutes);
 router.use("/admin", adminOverviewRoutes);
 router.use("/admin/users", adminUserRoutes);
@@ -62,12 +120,5 @@ router.use("/admin/payments", adminPaymentRoutes);
 router.use("/admin/support-tickets", adminSupportTicketRoutes);
 router.use("/admin/audit-logs", adminAuditLogRoutes);
 router.use("/admin/settings", adminSettingRoutes);
-
-// Public Settings
-router.use("/public/settings", publicSettingRoutes);
-
-// Appointments and Payments
-router.use("/appointments", appointmentRoutes);
-router.use("/payments", paymentRoutes);
 
 export default router;

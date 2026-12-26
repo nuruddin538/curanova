@@ -1,6 +1,8 @@
 import { Router } from "express";
 
+import { USER_ROLES } from "../../config/constants.js";
 import { authenticate } from "../../middlewares/auth.middleware.js";
+import { authorize } from "../../middlewares/role.middleware.js";
 
 import {
   createSlot,
@@ -17,30 +19,29 @@ const router = Router();
 // PUBLIC ROUTES
 // ============================================
 
-// GET /api/v1/slots/available
 router.get("/available", getAvailableSlots);
+router.get("/:slotId", getSlotById);
 
 // ============================================
 // AUTHENTICATED DOCTOR ROUTES
 // ============================================
 
-// GET /api/v1/slots/my
-router.get("/my", authenticate, getMySlots);
+router.get("/my", authenticate, authorize(USER_ROLES.DOCTOR), getMySlots);
 
-// POST /api/v1/slots
-router.post("/", authenticate, createSlot);
+router.post("/", authenticate, authorize(USER_ROLES.DOCTOR), createSlot);
 
-// PATCH /api/v1/slots/:slotId
-router.patch("/:slotId", authenticate, updateSlot);
+router.patch(
+  "/:slotId",
+  authenticate,
+  authorize(USER_ROLES.DOCTOR),
+  updateSlot
+);
 
-// DELETE /api/v1/slots/:slotId
-router.delete("/:slotId", authenticate, deleteSlot);
-
-// ============================================
-// PUBLIC SINGLE SLOT ROUTE
-// ============================================
-
-// GET /api/v1/slots/:slotId
-router.get("/:slotId", getSlotById);
+router.delete(
+  "/:slotId",
+  authenticate,
+  authorize(USER_ROLES.DOCTOR),
+  deleteSlot
+);
 
 export default router;
