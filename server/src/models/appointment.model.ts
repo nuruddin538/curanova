@@ -1,11 +1,4 @@
-import {
-  model,
-  models,
-  Schema,
-  Types,
-  type HydratedDocument,
-  type Model,
-} from "mongoose";
+import mongoose, { type HydratedDocument, type Model } from "mongoose";
 
 // ============================================
 // Appointment Status
@@ -58,10 +51,10 @@ export type AppointmentConsultationMode =
 export interface IAppointment {
   bookingReference: string;
 
-  patientId: Types.ObjectId;
-  doctorId: Types.ObjectId;
-  clinicId?: Types.ObjectId;
-  slotId: Types.ObjectId;
+  patientId: mongoose.Types.ObjectId;
+  doctorId: mongoose.Types.ObjectId;
+  clinicId?: mongoose.Types.ObjectId;
+  slotId: mongoose.Types.ObjectId;
 
   appointmentDate: Date;
 
@@ -73,14 +66,14 @@ export interface IAppointment {
   status: AppointmentStatus;
   paymentStatus: AppointmentPaymentStatus;
 
-  paymentId?: Types.ObjectId;
+  paymentId?: mongoose.Types.ObjectId;
   transactionId?: string;
 
   symptoms?: string;
   patientNotes?: string;
 
   cancellationReason?: string;
-  cancelledBy?: Types.ObjectId;
+  cancelledBy?: mongoose.Types.ObjectId;
   cancelledAt?: Date;
 
   confirmedAt?: Date;
@@ -97,10 +90,10 @@ export type AppointmentDocument = HydratedDocument<IAppointment>;
 // Appointment Schema
 // ============================================
 
-const appointmentSchema = new Schema<IAppointment>(
+const appointmentSchema = new mongoose.Schema<IAppointment>(
   {
     bookingReference: {
-      type: String,
+      type: mongoose.Schema.Types.String,
       required: true,
       trim: true,
       uppercase: true,
@@ -108,24 +101,24 @@ const appointmentSchema = new Schema<IAppointment>(
     },
 
     patientId: {
-      type: Schema.Types.ObjectId,
+      type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
     },
 
     doctorId: {
-      type: Schema.Types.ObjectId,
+      type: mongoose.Schema.Types.ObjectId,
       ref: "Doctor",
       required: true,
     },
 
     clinicId: {
-      type: Schema.Types.ObjectId,
+      type: mongoose.Schema.Types.ObjectId,
       ref: "Clinic",
     },
 
     slotId: {
-      type: Schema.Types.ObjectId,
+      type: mongoose.Schema.Types.ObjectId,
       ref: "Slot",
       required: true,
     },
@@ -169,7 +162,7 @@ const appointmentSchema = new Schema<IAppointment>(
     },
 
     paymentId: {
-      type: Schema.Types.ObjectId,
+      type: mongoose.Schema.Types.ObjectId,
       ref: "Payment",
     },
 
@@ -198,25 +191,14 @@ const appointmentSchema = new Schema<IAppointment>(
     },
 
     cancelledBy: {
-      type: Schema.Types.ObjectId,
+      type: mongoose.Schema.Types.ObjectId,
       ref: "User",
     },
 
-    cancelledAt: {
-      type: Date,
-    },
-
-    confirmedAt: {
-      type: Date,
-    },
-
-    startedAt: {
-      type: Date,
-    },
-
-    completedAt: {
-      type: Date,
-    },
+    cancelledAt: Date,
+    confirmedAt: Date,
+    startedAt: Date,
+    completedAt: Date,
   },
   {
     timestamps: true,
@@ -293,7 +275,7 @@ appointmentSchema.index(
 // ============================================
 
 const Appointment: Model<IAppointment> =
-  (models.Appointment as Model<IAppointment> | undefined) ??
-  model<IAppointment>("Appointment", appointmentSchema);
+  (mongoose.models.Appointment as Model<IAppointment> | undefined) ??
+  mongoose.model<IAppointment>("Appointment", appointmentSchema);
 
 export default Appointment;

@@ -40,11 +40,17 @@ export interface IDoctor {
   languages: string[];
   verificationDocuments: IVerificationDocument[];
 
+  // General doctor approval
   verificationStatus: "pending" | "approved" | "rejected";
 
   reviewedBy?: Types.ObjectId;
   reviewedAt?: Date;
   rejectionReason?: string;
+
+  // Specialist verification
+  isSpecialistVerified: boolean;
+  specialistVerifiedBy?: Types.ObjectId | undefined;
+  specialistVerifiedAt?: Date | undefined;
 
   averageRating: number;
   totalReviews: number;
@@ -246,6 +252,23 @@ const doctorSchema = new Schema<IDoctor>(
       maxlength: 1000,
     },
 
+    // Specialist verification
+    isSpecialistVerified: {
+      type: Boolean,
+      default: false,
+    },
+
+    specialistVerifiedBy: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      default: undefined,
+    },
+
+    specialistVerifiedAt: {
+      type: Date,
+      default: undefined,
+    },
+
     averageRating: {
       type: Number,
       default: 0,
@@ -275,6 +298,7 @@ const doctorSchema = new Schema<IDoctor>(
   }
 );
 
+// Indexes
 doctorSchema.index(
   { userId: 1 },
   {
@@ -312,6 +336,7 @@ doctorSchema.index({
   verificationStatus: 1,
 });
 
+// Prevent model recompilation during development
 const ExistingDoctorModel = mongoose.models.Doctor as
   | mongoose.Model<IDoctor>
   | undefined;
