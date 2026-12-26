@@ -19,8 +19,12 @@ export interface IPayment {
   patientId: mongoose.Types.ObjectId;
 
   provider: (typeof PAYMENT_PROVIDER)[keyof typeof PAYMENT_PROVIDER];
+
   tranId: string;
   valId?: string;
+  bankTranId?: string;
+
+  bookingReference: string;
 
   amountMinor: number;
   currency: "BDT";
@@ -28,6 +32,7 @@ export interface IPayment {
   status: (typeof PAYMENT_RECORD_STATUS)[keyof typeof PAYMENT_RECORD_STATUS];
 
   receiptNumber?: string;
+
   paidAt?: Date;
   failedAt?: Date;
   cancelledAt?: Date;
@@ -70,6 +75,21 @@ const paymentSchema = new Schema<IPayment>(
     valId: {
       type: String,
       trim: true,
+    },
+
+    bankTranId: {
+      type: String,
+      trim: true,
+      maxlength: 150,
+    },
+
+    bookingReference: {
+      type: String,
+      required: true,
+      trim: true,
+      uppercase: true,
+      maxlength: 50,
+      index: true,
     },
 
     amountMinor: {

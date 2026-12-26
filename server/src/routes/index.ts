@@ -22,6 +22,7 @@ import adminAuditLogRoutes from "./admin-audit-log.routes.js";
 import adminSettingRoutes from "./admin-setting.routes.js";
 import publicSettingRoutes from "./public-setting.routes.js";
 import appointmentRoutes from "../modules/appointments/appointment.route.js";
+import paymentRoutes from "../modules/payments/payment.routes.js";
 
 const router = Router();
 
@@ -52,5 +53,6 @@ router.use("/admin/audit-logs", adminAuditLogRoutes);
 router.use("/admin/settings", adminSettingRoutes);
 router.use("/public/settings", publicSettingRoutes);
 router.use("/appointments", appointmentRoutes);
+router.use("/payments", paymentRoutes);
 
 export default router;

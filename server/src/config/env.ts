@@ -25,17 +25,22 @@ const envSchema = z.object({
   SSL_STORE_ID: z.string().optional(),
 
   SSL_STORE_PASSWORD: z.string().optional(),
+
+  API_PUBLIC_URL: z.string().url().optional(),
+
+  SSL_IS_LIVE: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
 });
 
 const result = envSchema.safeParse(process.env);
 
 if (!result.success) {
   console.error("Invalid environment variables:", z.treeifyError(result.error));
-
   process.exit(1);
 }
 
-// Export environment variables
 export const env = result.data;
 
 export type Env = z.infer<typeof envSchema>;
