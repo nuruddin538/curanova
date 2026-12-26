@@ -27,6 +27,8 @@ export class AppointmentBookingError extends Error {
     super(message);
     this.name = "AppointmentBookingError";
     this.statusCode = statusCode;
+
+    Object.setPrototypeOf(this, AppointmentBookingError.prototype);
   }
 }
 
@@ -73,7 +75,9 @@ const acquireDoctorBookingLock = async ({
 }): Promise<void> => {
   const { dayStart } = getUtcDayRange(date);
 
-  await DoctorBookingLock.updateOne(
+  // Use the native MongoDB collection API to avoid the
+  // Mongoose Model.updateOne() TypeScript overload issue.
+  await DoctorBookingLock.collection.updateOne(
     {
       doctorId,
       date: dayStart,
@@ -89,10 +93,9 @@ const acquireDoctorBookingLock = async ({
     },
     {
       upsert: true,
-      setDefaultsOnInsert: true,
       session,
     }
-  ).exec();
+  );
 };
 
 // ============================================
@@ -206,7 +209,6 @@ export const bookAppointment = async ({
       // 2. Prevent past-date booking
 
       const { dayStart } = getUtcDayRange(slot.date);
-
       const { dayStart: todayStart } = getUtcDayRange(new Date());
 
       if (dayStart.getTime() < todayStart.getTime()) {
@@ -240,7 +242,9 @@ export const bookAppointment = async ({
         );
       }
 
-      // 4. Acquire doctor/day booking lock
+      // 4. Acquire doctor/day booking lock.
+      // All booking attempts for the same doctor and day
+      // must acquire this lock inside their transaction.
 
       await acquireDoctorBookingLock({
         doctorId: doctor._id,
@@ -248,7 +252,7 @@ export const bookAppointment = async ({
         session,
       });
 
-      // 5. Check overlapping appointments
+      // 5. Check overlapping appointments.
 
       const overlappingAppointment = await hasOverlappingAppointment({
         doctorId: doctor._id,
@@ -328,9 +332,15 @@ export const bookAppointment = async ({
     const mongoError = error as {
       code?: number;
       message?: string;
+      errorLabels?: string[];
     };
 
-    if (mongoError.code === 11000) {
+    if (
+      mongoError.code === 11000 ||
+      mongoError.code === 112 ||
+      mongoError.code === 251 ||
+      mongoError.errorLabels?.includes("TransientTransactionError")
+    ) {
       throw new AppointmentBookingError(
         "The doctor's schedule or selected slot has just been updated. Please refresh the available slots and try again.",
         409

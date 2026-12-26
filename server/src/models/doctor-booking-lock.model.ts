@@ -4,8 +4,8 @@ export interface DoctorBookingLockDocument {
   doctorId: Types.ObjectId;
   date: Date;
   version: number;
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 const doctorBookingLockSchema = new Schema<DoctorBookingLockDocument>(
@@ -27,15 +27,18 @@ const doctorBookingLockSchema = new Schema<DoctorBookingLockDocument>(
   },
   {
     timestamps: true,
-    collection: "doctor_booking_locks",
+    versionKey: false,
   }
 );
 
 doctorBookingLockSchema.index(
-  { doctorId: 1, date: 1 },
+  {
+    doctorId: 1,
+    date: 1,
+  },
   {
     unique: true,
-    name: "unique_doctor_booking_lock_per_day",
+    name: "unique_doctor_booking_day",
   }
 );
 
