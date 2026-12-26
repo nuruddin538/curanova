@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   CalendarDays,
@@ -75,26 +75,39 @@ export default function PatientAppointmentsPage() {
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
-  // This function does not update loading state before its first await.
-  // That prevents the react-hooks/set-state-in-effect lint error.
-  const loadAppointments = useCallback(async () => {
-    try {
-      const response = await getMyAppointments(page, 10);
-
-      setAppointments(response.data);
-      setPagination(response.pagination ?? null);
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Could not load appointments."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [page]);
-
+  // Load appointments whenever the current page changes.
   useEffect(() => {
-    void loadAppointments();
-  }, [loadAppointments]);
+    let cancelled = false;
+
+    const fetchAppointments = async () => {
+      try {
+        const response = await getMyAppointments(page, 10);
+
+        if (cancelled) return;
+
+        setAppointments(response.data);
+        setPagination(response.pagination ?? null);
+      } catch (error) {
+        if (cancelled) return;
+
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Could not load appointments."
+        );
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void fetchAppointments();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [page]);
 
   const handleRefresh = async () => {
     try {
@@ -126,7 +139,7 @@ export default function PatientAppointmentsPage() {
       toast.success("Appointment cancelled successfully.");
       setConfirmingId(null);
 
-      // Refresh the current page after cancellation.
+      // Reload the current page after cancellation.
       const response = await getMyAppointments(page, 10);
 
       setAppointments(response.data);
@@ -163,9 +176,11 @@ export default function PatientAppointmentsPage() {
             <p className="text-sm font-semibold text-teal-700">
               PATIENT DASHBOARD
             </p>
+
             <h1 className="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">
               My Appointments
             </h1>
+
             <p className="mt-2 text-sm text-slate-500">
               Manage your upcoming and previous consultations.
             </p>
@@ -194,12 +209,15 @@ export default function PatientAppointmentsPage() {
         ) : appointments.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-16 text-center">
             <CalendarDays className="mx-auto h-12 w-12 text-slate-300" />
+
             <h2 className="mt-4 text-lg font-bold text-slate-800">
               No appointments yet
             </h2>
+
             <p className="mt-2 text-sm text-slate-500">
               Your booked consultations will appear here.
             </p>
+
             <Link
               href="/doctors"
               className="mt-6 inline-flex rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800"
@@ -233,10 +251,12 @@ export default function PatientAppointmentsPage() {
                         <h2 className="truncate font-bold text-slate-900">
                           {appointment.doctor?.name ?? "Doctor"}
                         </h2>
+
                         <p className="mt-1 truncate text-sm text-slate-500">
                           {appointment.doctor?.professionalTitle ||
                             "Medical Professional"}
                         </p>
+
                         <p className="mt-1 text-xs text-slate-400">
                           Booking: {appointment.bookingReference}
                         </p>
@@ -252,10 +272,12 @@ export default function PatientAppointmentsPage() {
                         className="mt-0.5 text-teal-700"
                         size={18}
                       />
+
                       <div>
                         <p className="text-xs text-slate-400">
                           Appointment date
                         </p>
+
                         <p className="mt-1 text-sm font-semibold text-slate-800">
                           {formatDate(appointment.appointmentDate)}
                         </p>
@@ -264,8 +286,10 @@ export default function PatientAppointmentsPage() {
 
                     <div className="flex items-start gap-3">
                       <Clock3 className="mt-0.5 text-teal-700" size={18} />
+
                       <div>
                         <p className="text-xs text-slate-400">Time</p>
+
                         <p className="mt-1 text-sm font-semibold text-slate-800">
                           {appointment.slot
                             ? `${appointment.slot.startTime} - ${appointment.slot.endTime}`
@@ -280,10 +304,12 @@ export default function PatientAppointmentsPage() {
                       ) : (
                         <MapPin className="mt-0.5 text-teal-700" size={18} />
                       )}
+
                       <div>
                         <p className="text-xs text-slate-400">
                           Consultation type
                         </p>
+
                         <p className="mt-1 text-sm font-semibold capitalize text-slate-800">
                           {appointment.consultationMode.replace("-", " ")}
                         </p>
@@ -292,6 +318,7 @@ export default function PatientAppointmentsPage() {
 
                     <div>
                       <p className="text-xs text-slate-400">Consultation fee</p>
+
                       <p className="mt-1 text-sm font-bold text-slate-900">
                         {formatCurrency(
                           appointment.consultationFee,
@@ -316,6 +343,7 @@ export default function PatientAppointmentsPage() {
                             <span className="self-center text-sm text-slate-600">
                               Cancel this appointment?
                             </span>
+
                             <button
                               type="button"
                               onClick={() => setConfirmingId(null)}
@@ -324,6 +352,7 @@ export default function PatientAppointmentsPage() {
                             >
                               Keep appointment
                             </button>
+
                             <button
                               type="button"
                               onClick={() => void handleCancel(appointment.id)}
