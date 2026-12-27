@@ -1,37 +1,16 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
-import { headers } from "next/headers";
 
-import { auth } from "@/lib/auth";
 import AdminDashboardShell from "@/components/dashboard/admin-dashboard-shell";
 import AdminOverviewClient from "@/components/dashboard/admin/admin-overview-client";
 
 export const instant = false;
 
-async function AdminDashboardContent() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-
-  if (!session) {
-    redirect("/login");
-  }
-
-  const role = (
-    session.user as typeof session.user & { role?: string }
-  ).role?.toLowerCase();
-
-  if (role !== "admin") {
-    redirect("/dashboard");
-  }
-
-  return (
-    <AdminDashboardShell>
-      <AdminOverviewClient />
-    </AdminDashboardShell>
-  );
-}
-
+/**
+ * Role authorization is performed by the shared dashboard layout using the
+ * authoritative backend user_profiles role. Admin APIs independently enforce
+ * authenticate + requireAdmin, so this page does not trust Better Auth's
+ * potentially stale session.user.role field.
+ */
 export default function AdminDashboardPage() {
   return (
     <Suspense
@@ -43,7 +22,9 @@ export default function AdminDashboardPage() {
         </div>
       }
     >
-      <AdminDashboardContent />
+      <AdminDashboardShell>
+        <AdminOverviewClient />
+      </AdminDashboardShell>
     </Suspense>
   );
 }

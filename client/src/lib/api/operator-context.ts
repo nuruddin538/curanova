@@ -25,15 +25,18 @@ export interface OperatorContextUser {
 
 export interface OperatorContextDoctor {
   id: string;
+  name: string;
   professionalTitle: string;
   experienceYears: number;
   isAcceptingPatients: boolean;
+  clinicIds: string[];
 }
 
 export interface OperatorContext {
   operator: OperatorContextUser;
-  doctor: OperatorContextDoctor;
   clinics: OperatorContextClinic[];
+  doctors: OperatorContextDoctor[];
+  doctorsByClinic: { clinicId: string; doctors: OperatorContextDoctor[] }[];
 }
 
 interface OperatorContextResponse {

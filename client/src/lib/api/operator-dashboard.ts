@@ -67,6 +67,7 @@ export interface OperatorSlot {
 }
 
 export interface CreateOperatorSlotPayload {
+  doctorId: string;
   date: string;
   startTime: string;
   endTime: string;
