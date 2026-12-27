@@ -122,10 +122,11 @@ const operatorApplicationSchema = z
   .strict()
   .refine(
     (data) =>
-      Boolean(data.clinicId) || Boolean(data.clinicName && data.clinicAddress),
+      Boolean(data.clinicId) ||
+      Boolean(data.clinicName && data.clinicAddress && data.clinicPhone),
     {
       message:
-        "Select an existing clinic or provide a clinic name and address.",
+        "Select an existing clinic or provide a clinic name, address, and contact phone.",
       path: ["clinicId"],
     }
   );

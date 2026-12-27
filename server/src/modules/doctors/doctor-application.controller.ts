@@ -735,22 +735,92 @@ export const reviewDoctorApplication: RequestHandler = async (
       // --------------------------------------
 
       if (application.requestedRole === USER_ROLES.OPERATOR) {
+        let clinic = null;
+
         if (application.clinicId) {
-          const clinic = await Clinic.findById(application.clinicId)
+          clinic = await Clinic.findOne({
+            _id: application.clinicId,
+            isActive: true,
+            verificationStatus: "approved",
+          })
             .session(session)
             .exec();
 
-          if (
-            !clinic ||
-            !clinic.isActive ||
-            clinic.verificationStatus !== "approved"
-          ) {
-            throw new Error("CLINIC_NOT_AVAILABLE");
+          if (!clinic) throw new Error("CLINIC_NOT_AVAILABLE");
+        } else {
+          const clinicName = application.clinicName?.trim();
+          const rawAddress = application.clinicAddress?.trim();
+          const phone =
+            application.clinicPhone?.trim() || applicant.phoneNumber?.trim();
+
+          if (!clinicName || !rawAddress || !phone) {
+            throw new Error("NEW_CLINIC_DETAILS_INCOMPLETE");
           }
+
+          // Existing application form submits a comma-separated address.
+          // Preserve the full address and derive the final locality fields
+          // only from explicitly supplied comma-separated segments.
+          const addressParts = rawAddress
+            .split(",")
+            .map((part) => part.trim())
+            .filter(Boolean);
+          const street = addressParts[0] || rawAddress;
+          const locality =
+            addressParts.length > 1
+              ? addressParts[addressParts.length - 1]
+              : "Not specified";
+          const area =
+            addressParts.length > 2
+              ? addressParts[addressParts.length - 2]
+              : undefined;
+          const baseSlug =
+            clinicName
+              .toLowerCase()
+              .normalize("NFKD")
+              .replace(/[\u0300-\u036f]/g, "")
+              .replace(/[^a-z0-9]+/g, "-")
+              .replace(/^-|-$/g, "")
+              .slice(0, 130) || "clinic";
+          let slug = baseSlug;
+          let suffix = 2;
+          while (await Clinic.exists({ slug }).session(session)) {
+            slug = `${baseSlug}-${suffix++}`;
+          }
+
+          // Use a document instance instead of Model.create(array, options).
+          // This avoids the Mongoose 9 overload mismatch while keeping the
+          // clinic creation inside the active transaction.
+          const createdClinic = new Clinic({
+            name: clinicName,
+            slug,
+            description:
+              "Clinic registered through CuraNova operator application.",
+            address: {
+              street,
+              ...(area ? { area } : {}),
+              city: locality,
+              district: locality,
+              country: "Bangladesh",
+            },
+            contact: { phone },
+            facilities: [],
+            openingHours: [],
+            operatorIds: [applicant._id],
+            verificationStatus: "approved",
+            reviewedBy: admin._id,
+            reviewedAt,
+            isActive: true,
+          });
+
+          await createdClinic.save({ session });
+          clinic = createdClinic;
         }
 
-        // New clinic registration is handled by the
-        // separate clinic-registration workflow.
+        // Attach the approved operator to the selected or newly created clinic.
+        if (!clinic.operatorIds.some((id) => id.equals(applicant._id))) {
+          clinic.operatorIds.push(applicant._id);
+          await clinic.save({ session });
+        }
       }
 
       // --------------------------------------
@@ -833,6 +903,11 @@ export const reviewDoctorApplication: RequestHandler = async (
       CLINIC_NOT_AVAILABLE: {
         status: 400,
         message: "The selected clinic is not available for this application.",
+      },
+      NEW_CLINIC_DETAILS_INCOMPLETE: {
+        status: 400,
+        message:
+          "A new clinic requires a name, address, and contact phone before approval.",
       },
     };
 

@@ -140,14 +140,10 @@ interface PaymentReceipt {
 
 /**
  * Authentication middleware attaches the authenticated
- * user to req.user.
+ * user to res.locals.authUser.
  */
-const getAuthUser = (req: Request): AuthenticatedUser | undefined => {
-  return (
-    req as Request & {
-      user?: AuthenticatedUser;
-    }
-  ).user;
+const getAuthUser = (res: Response): AuthenticatedUser | undefined => {
+  return res.locals.authUser as AuthenticatedUser | undefined;
 };
 
 const sendError = (
@@ -171,8 +167,10 @@ const getRouteParam = (value: string | string[] | undefined): string | null => {
   return normalized.length > 0 ? normalized : null;
 };
 
-const getActivePatient = async (req: Request): Promise<ActivePatientResult> => {
-  const authUser = getAuthUser(req);
+const getActivePatient = async (
+  res: Response
+): Promise<ActivePatientResult> => {
+  const authUser = getAuthUser(res);
 
   if (!authUser) {
     return {
@@ -249,7 +247,7 @@ const isPopulatedReceiptAppointment = (
 
 export const getMyAppointments: RequestHandler = async (req, res, next) => {
   try {
-    const patientResult = await getActivePatient(req);
+    const patientResult = await getActivePatient(res);
 
     if (!patientResult.success) {
       sendError(res, patientResult.status, patientResult.error);
@@ -355,7 +353,7 @@ export const cancelMyAppointment: RequestHandler = async (req, res, next) => {
 
   try {
     // Step 1: Verify active patient.
-    const patientResult = await getActivePatient(req);
+    const patientResult = await getActivePatient(res);
 
     if (!patientResult.success) {
       sendError(res, patientResult.status, patientResult.error);
@@ -513,7 +511,7 @@ export const cancelMyAppointment: RequestHandler = async (req, res, next) => {
 
 export const getMyPayments: RequestHandler = async (req, res, next) => {
   try {
-    const patientResult = await getActivePatient(req);
+    const patientResult = await getActivePatient(res);
 
     if (!patientResult.success) {
       sendError(res, patientResult.status, patientResult.error);
@@ -592,7 +590,7 @@ export const getMyPayments: RequestHandler = async (req, res, next) => {
 
 export const getMyPaymentReceipt: RequestHandler = async (req, res, next) => {
   try {
-    const patientResult = await getActivePatient(req);
+    const patientResult = await getActivePatient(res);
 
     if (!patientResult.success) {
       sendError(res, patientResult.status, patientResult.error);

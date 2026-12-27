@@ -1,4 +1,9 @@
-import mongoose, { Schema, type HydratedDocument, type Model } from "mongoose";
+import mongoose, {
+  Schema,
+  Types,
+  type HydratedDocument,
+  type Model,
+} from "mongoose";
 
 // ============================================
 // TYPES
@@ -47,6 +52,9 @@ export interface IClinic {
 
   facilities: string[];
   openingHours: IOpeningHours[];
+
+  /** Internal User profile IDs authorized to manage this clinic. */
+  operatorIds: Types.ObjectId[];
 
   verificationStatus: "pending" | "approved" | "rejected";
 
@@ -254,6 +262,11 @@ const clinicSchema = new Schema<IClinic>(
       default: [],
     },
 
+    operatorIds: {
+      type: [{ type: Schema.Types.ObjectId, ref: "User" }],
+      default: [],
+    },
+
     verificationStatus: {
       type: String,
       enum: ["pending", "approved", "rejected"],
@@ -301,6 +314,9 @@ clinicSchema.index(
     name: "unique_clinic_slug",
   }
 );
+
+// Operator-to-clinic authorization lookup
+clinicSchema.index({ operatorIds: 1, verificationStatus: 1, isActive: 1 });
 
 // Clinic search and filtering
 clinicSchema.index({
