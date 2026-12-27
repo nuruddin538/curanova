@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 interface Department {
   id: string;
@@ -101,7 +101,7 @@ export default function DoctorsPage() {
 
     const loadDepartments = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/home/departments`, {
+        const response = await fetch(`${API_BASE_URL}/api/v1/home/departments`, {
           cache: "no-store",
         });
 
@@ -151,7 +151,7 @@ export default function DoctorsPage() {
         if (maxFee !== "") params.set("maxFee", maxFee);
 
         const response = await fetch(
-          `${API_BASE_URL}/doctors?${params.toString()}`,
+          `${API_BASE_URL}/api/v1/doctors?${params.toString()}`,
           { cache: "no-store" }
         );
 

@@ -53,7 +53,7 @@ export interface AdminAuditLogDetailsResponse {
 }
 
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 const getAuthToken = async (): Promise<string> => {
   const response = await fetch("/api/auth/token", {
@@ -126,7 +126,7 @@ export const getAdminAuditLogs = async (
   const query = params.toString();
 
   return request<AdminAuditLogListResponse>(
-    `/admin/audit-logs${query ? `?${query}` : ""}`
+    `/api/v1/admin/audit-logs${query ? `?${query}` : ""}`
   );
 };
 
@@ -134,6 +134,6 @@ export const getAdminAuditLogDetails = async (
   logId: string
 ): Promise<AdminAuditLogDetailsResponse> => {
   return request<AdminAuditLogDetailsResponse>(
-    `/admin/audit-logs/${encodeURIComponent(logId)}`
+    `/api/v1/admin/audit-logs/${encodeURIComponent(logId)}`
   );
 };

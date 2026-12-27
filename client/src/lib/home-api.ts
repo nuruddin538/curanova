@@ -1,5 +1,5 @@
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export interface HomeDepartment {
   id: string;
@@ -73,9 +73,9 @@ async function request<T>(endpoint: string): Promise<T> {
 
 export const homeApi = {
   getFeaturedDoctors: () =>
-    request<FeaturedDoctor[]>("/home/featured-doctors?limit=6"),
+    request<FeaturedDoctor[]>("/api/v1/home/featured-doctors?limit=6"),
 
-  getDepartments: () => request<HomeDepartment[]>("/home/departments"),
+  getDepartments: () => request<HomeDepartment[]>("/api/v1/home/departments"),
 
-  getMetrics: () => request<HomeMetrics>("/home/metrics"),
+  getMetrics: () => request<HomeMetrics>("/api/v1/home/metrics"),
 };

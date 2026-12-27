@@ -24,7 +24,7 @@ import {
 import { authClient } from "@/lib/auth.client";
 
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 interface Profile {
   id: string;
@@ -182,7 +182,7 @@ export default function ProfilePage() {
 
       const result = await authenticatedRequest<
         Omit<Profile, "id"> & { id: string }
-      >("/user-profile/me");
+      >("/api/v1/user-profile/me");
 
       return {
         session,
@@ -290,7 +290,7 @@ export default function ProfilePage() {
 
       const result = await authenticatedRequest<{
         avatarUrl: string;
-      }>("/user-profile/avatar", {
+      }>("/api/v1/user-profile/avatar", {
         method: "POST",
         body: JSON.stringify({
           image,
@@ -338,7 +338,7 @@ export default function ProfilePage() {
 
       const result = await authenticatedRequest<
         Omit<Profile, "id"> & { id: string }
-      >("/user-profile/me", {
+      >("/api/v1/user-profile/me", {
         method: "PATCH",
         body: JSON.stringify({
           phoneNumber: profile.phoneNumber,

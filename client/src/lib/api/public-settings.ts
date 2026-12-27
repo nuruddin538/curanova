@@ -17,10 +17,10 @@ export interface PublicSettingsResponse {
 }
 
 const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export async function getPublicSettings(): Promise<PublicSettingsResponse> {
-  const response = await fetch(`${API_URL}/public/settings`, {
+  const response = await fetch(`${API_URL}/api/v1/public/settings`, {
     method: "GET",
     headers: {
       Accept: "application/json",

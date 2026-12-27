@@ -32,7 +32,7 @@ interface AdminSettingsResponse {
 }
 
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 const getAuthToken = async (): Promise<string> => {
   const response = await fetch("/api/auth/token", {
@@ -91,13 +91,13 @@ const request = async <T>(
 };
 
 export const getAdminSettings = async (): Promise<AdminSettingsResponse> => {
-  return request<AdminSettingsResponse>("/admin/settings");
+  return request<AdminSettingsResponse>("/api/v1/admin/settings");
 };
 
 export const updateAdminSettings = async (
   payload: AdminPlatformSettingsPayload
 ): Promise<AdminSettingsResponse> => {
-  return request<AdminSettingsResponse>("/admin/settings", {
+  return request<AdminSettingsResponse>("/api/v1/admin/settings", {
     method: "PATCH",
     body: JSON.stringify(payload),
   });

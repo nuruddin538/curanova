@@ -22,7 +22,7 @@ import {
 } from "@/lib/api/public-settings";
 
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 const DEFAULT_SETTINGS: PublicPlatformSettings = {
   platformName: "CuraNova",
@@ -96,7 +96,7 @@ export default function ContactPage() {
     setTicketId("");
 
     try {
-      const response = await fetch(`${API_BASE_URL}/contact/tickets`, {
+      const response = await fetch(`${API_BASE_URL}/api/v1/contact/tickets`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
