@@ -449,7 +449,10 @@ export default function AboutPage() {
       </section>
 
       {/* PARTNER CENTERS */}
-      <section className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24">
+      <section
+        id="partner-centers"
+        className="mx-auto max-w-7xl scroll-mt-24 px-5 py-20 sm:px-8 lg:py-24"
+      >
         <div className="rounded-[2rem] border border-emerald-100 bg-[#edf5f1] p-8 sm:p-12">
           <div className="mx-auto max-w-2xl text-center">
             <div className="mx-auto inline-flex rounded-2xl bg-white p-4 text-emerald-800 shadow-sm">

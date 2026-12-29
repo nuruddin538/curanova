@@ -14,6 +14,7 @@ import {
   HeartPulse,
   RefreshCw,
   Stethoscope,
+  BriefcaseBusiness,
   Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -264,6 +265,29 @@ export default function PatientDashboardPage() {
             </div>
           </div>
         </section>
+
+        <Link
+          href="/dashboard/patient/applications"
+          className="group flex flex-col gap-4 rounded-2xl border border-teal-100 bg-white p-5 shadow-sm transition hover:border-teal-300 hover:shadow-md sm:flex-row sm:items-center sm:justify-between sm:p-6"
+        >
+          <div className="flex items-start gap-4">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+              <BriefcaseBusiness size={23} />
+            </span>
+            <span>
+              <span className="block font-bold text-slate-900">
+                Grow with CuraNova
+              </span>
+              <span className="mt-1 block text-sm leading-6 text-slate-600">
+                Apply to become a verified Doctor or manage a Clinic as an
+                Operator. Track your application status here.
+              </span>
+            </span>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-2 text-sm font-bold text-teal-700 group-hover:gap-3">
+            Apply for a Role <ArrowRight size={17} />
+          </span>
+        </Link>
 
         {/* Section Heading */}
         <section className="flex flex-wrap items-center justify-between gap-3">

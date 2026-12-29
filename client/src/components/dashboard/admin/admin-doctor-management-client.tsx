@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 
 import {
   BadgeCheck,
+  CalendarCheck2,
+  CalendarX,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -25,6 +27,7 @@ import {
   getAdminDoctors,
   getAdminDoctorDetails,
   updateDoctorAccountStatus,
+  updateDoctorBookingStatus,
   updateSpecialistVerification,
   type AdminDoctor,
   type AdminDoctorDetails,
@@ -344,6 +347,11 @@ type PendingAction =
       type: "account";
       doctor: AdminDoctor;
       nextValue: "active" | "suspended";
+    }
+  | {
+      type: "booking";
+      doctor: AdminDoctor;
+      nextValue: boolean;
     };
 
 export default function AdminDoctorManagementClient() {
@@ -460,7 +468,7 @@ export default function AdminDoctorManagementClient() {
             ? "Specialist verification enabled."
             : "Specialist verification disabled."
         );
-      } else {
+      } else if (pendingAction.type === "account") {
         await updateDoctorAccountStatus(
           pendingAction.doctor._id,
           pendingAction.nextValue
@@ -470,6 +478,17 @@ export default function AdminDoctorManagementClient() {
           pendingAction.nextValue === "suspended"
             ? "Doctor account suspended."
             : "Doctor account reactivated."
+        );
+      } else {
+        await updateDoctorBookingStatus(
+          pendingAction.doctor._id,
+          pendingAction.nextValue
+        );
+
+        toast.success(
+          pendingAction.nextValue
+            ? "Doctor is now accepting bookings."
+            : "Doctor booking availability disabled."
         );
       }
 
@@ -727,6 +746,41 @@ export default function AdminDoctorManagementClient() {
                               </button>
                             )}
 
+                            {doctor.verificationStatus === "approved" &&
+                              accountStatus === "active" && (
+                                <button
+                                  type="button"
+                                  title={
+                                    doctor.isAcceptingPatients
+                                      ? "Disable patient bookings"
+                                      : "Enable patient bookings"
+                                  }
+                                  aria-label={
+                                    doctor.isAcceptingPatients
+                                      ? "Disable patient bookings"
+                                      : "Enable patient bookings"
+                                  }
+                                  onClick={() =>
+                                    setPendingAction({
+                                      type: "booking",
+                                      doctor,
+                                      nextValue: !doctor.isAcceptingPatients,
+                                    })
+                                  }
+                                  className={`rounded-lg p-2 transition ${
+                                    doctor.isAcceptingPatients
+                                      ? "text-emerald-700 hover:bg-emerald-50"
+                                      : "text-amber-600 hover:bg-amber-50"
+                                  }`}
+                                >
+                                  {doctor.isAcceptingPatients ? (
+                                    <CalendarCheck2 className="h-4 w-4" />
+                                  ) : (
+                                    <CalendarX className="h-4 w-4" />
+                                  )}
+                                </button>
+                              )}
+
                             {accountStatus === "active" ||
                             accountStatus === "suspended" ? (
                               <button
@@ -831,6 +885,12 @@ export default function AdminDoctorManagementClient() {
             <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50">
               {pendingAction.type === "specialist" ? (
                 <Star className="h-6 w-6 text-amber-600" />
+              ) : pendingAction.type === "booking" ? (
+                pendingAction.nextValue ? (
+                  <CalendarCheck2 className="h-6 w-6 text-emerald-600" />
+                ) : (
+                  <CalendarX className="h-6 w-6 text-amber-600" />
+                )
               ) : (
                 <ShieldCheck className="h-6 w-6 text-amber-600" />
               )}
@@ -843,6 +903,12 @@ export default function AdminDoctorManagementClient() {
                 ? `Are you sure you want to ${
                     pendingAction.nextValue ? "enable" : "disable"
                   } specialist verification for ${
+                    pendingAction.doctor.userId?.name || "this doctor"
+                  }?`
+                : pendingAction.type === "booking"
+                ? `Are you sure you want to ${
+                    pendingAction.nextValue ? "enable" : "disable"
+                  } patient bookings for ${
                     pendingAction.doctor.userId?.name || "this doctor"
                   }?`
                 : `Are you sure you want to ${

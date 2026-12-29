@@ -490,7 +490,7 @@ export default function AdminAppointmentManagementClient() {
           <>
             {/* Desktop table */}
             <div className="hidden overflow-x-auto lg:block">
-              <table className="w-full min-w-[900px] text-left text-sm">
+              <table className="w-full min-w-225 text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-5 py-4">Booking</th>

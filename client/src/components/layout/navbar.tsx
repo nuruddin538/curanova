@@ -21,11 +21,11 @@ import { useAuth } from "@/providers/auth-provider";
 
 const navigation = [
   { label: "Home", href: "/" },
-  { label: "Find Specialists", href: "/find-specialists" },
+  { label: "Find a Specialist", href: "/doctors" },
   { label: "How It Works", href: "/#how-it-works" },
-  { label: "AI Health Assistant", href: "/ai-assistant" },
-  { label: "Clinics", href: "/clinics" },
-  { label: "Departments", href: "/departments" },
+  { label: "AI Assist", href: "/dashboard/patient/ai-assistant" },
+  { label: "Clinic", href: "/about#partner-centers" },
+  { label: "Departments", href: "/#departments" },
 ];
 
 const dashboardRoutes = {

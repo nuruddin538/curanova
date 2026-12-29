@@ -156,3 +156,13 @@ export async function updateDoctorAccountStatus(
     body: JSON.stringify({ status }),
   });
 }
+
+export async function updateDoctorBookingStatus(
+  doctorId: string,
+  isAcceptingPatients: boolean
+) {
+  return adminDoctorRequest(`/${encodeURIComponent(doctorId)}/booking-status`, {
+    method: "PATCH",
+    body: JSON.stringify({ isAcceptingPatients }),
+  });
+}

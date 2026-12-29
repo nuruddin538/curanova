@@ -1,5 +1,4 @@
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export interface HomeDepartment {
   id: string;
@@ -31,6 +30,7 @@ export interface FeaturedDoctor {
   languages: string[];
   averageRating: number;
   totalReviews: number;
+  isAcceptingPatients: boolean;
   departments: {
     _id: string;
     name: string;

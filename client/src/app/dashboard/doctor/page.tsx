@@ -1,456 +1,481 @@
-import { Suspense } from "react";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+"use client";
 
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Activity,
-  ArrowRight,
   CalendarDays,
   CheckCircle2,
-  Clock3,
-  ClipboardList,
+  ChevronRight,
+  Clock,
+  Home,
+  LayoutDashboard,
+  LoaderCircle,
+  RefreshCw,
+  Stethoscope,
   Users,
-  Video,
+  AlertCircle,
+  ArrowUpRight,
 } from "lucide-react";
 
-import { auth } from "@/lib/auth";
-import DoctorDashboardShell from "@/components/dashboard/doctor-dashboard-shell";
+import {
+  getDoctorDashboardOverview,
+  type DoctorDashboardOverview,
+  type DoctorDashboardAppointment,
+} from "@/lib/api/doctor-dashboard";
 
-const dashboardRoutes: Record<string, string> = {
-  admin: "/dashboard/admin",
-  doctor: "/dashboard/doctor",
-  operator: "/dashboard/operator",
-  patient: "/dashboard/patient",
-};
+function formatDate(value?: string | Date) {
+  if (!value) return "—";
 
-// Preview statistics
-const statistics = [
-  {
-    title: "Total Appointments",
-    value: "248",
-    description: "All-time appointments",
-    icon: CalendarDays,
-    iconBg: "bg-[#E8F7F0]",
-    iconColor: "text-[#08796D]",
-  },
-  {
-    title: "Today's Appointments",
-    value: "08",
-    description: "Scheduled for today",
-    icon: Clock3,
-    iconBg: "bg-[#FFF5E8]",
-    iconColor: "text-[#D58A31]",
-  },
-  {
-    title: "Completed Consultations",
-    value: "186",
-    description: "Successfully completed",
-    icon: CheckCircle2,
-    iconBg: "bg-[#EEF2FF]",
-    iconColor: "text-[#5265C7]",
-  },
-  {
-    title: "Total Patients",
-    value: "152",
-    description: "Patients in your records",
-    icon: Users,
-    iconBg: "bg-[#FCEEF2]",
-    iconColor: "text-[#C45C79]",
-  },
-];
+  const date = new Date(value);
 
-// Preview appointments
-const appointments = [
-  {
-    name: "Sarah Ahmed",
-    type: "Follow-up Consultation",
-    time: "09:30 AM",
-    mode: "Video Consultation",
-    status: "Confirmed",
-    initials: "SA",
-    avatar: "bg-[#E8F7F0] text-[#08796D]",
-  },
-  {
-    name: "Rahim Uddin",
-    type: "General Consultation",
-    time: "10:30 AM",
-    mode: "In-person",
-    status: "Pending",
-    initials: "RU",
-    avatar: "bg-[#EEF2FF] text-[#5265C7]",
-  },
-  {
-    name: "Fatima Akter",
-    type: "Follow-up Consultation",
-    time: "11:30 AM",
-    mode: "Video Consultation",
-    status: "Confirmed",
-    initials: "FA",
-    avatar: "bg-[#FFF5E8] text-[#D58A31]",
-  },
-  {
-    name: "Tanvir Hossain",
-    type: "General Consultation",
-    time: "02:00 PM",
-    mode: "In-person",
-    status: "Completed",
-    initials: "TH",
-    avatar: "bg-[#FCEEF2] text-[#C45C79]",
-  },
-];
+  if (Number.isNaN(date.getTime())) return "—";
 
-const schedule = [
-  {
-    time: "09:30 AM",
-    title: "Patient Consultation",
-    patient: "Sarah Ahmed",
-    color: "bg-[#08796D]",
-  },
-  {
-    time: "10:30 AM",
-    title: "Patient Consultation",
-    patient: "Rahim Uddin",
-    color: "bg-[#D58A31]",
-  },
-  {
-    time: "11:30 AM",
-    title: "Follow-up Session",
-    patient: "Fatima Akter",
-    color: "bg-[#5265C7]",
-  },
-];
-
-// Statistics Card
-function StatCard({ item }: { item: (typeof statistics)[number] }) {
-  const Icon = item.icon;
-
-  return (
-    <div className="min-w-0 rounded-2xl border border-[#E4ECE7] bg-white p-4 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-md sm:p-5">
-      <div
-        className={`flex h-11 w-11 items-center justify-center rounded-xl ${item.iconBg}`}
-      >
-        <Icon size={21} className={item.iconColor} />
-      </div>
-
-      <div className="mt-4">
-        <p className="text-xs font-medium text-[#82958D] sm:text-sm">
-          {item.title}
-        </p>
-
-        <h3 className="mt-2 break-words text-2xl font-bold tracking-tight text-[#073B3A] sm:text-3xl">
-          {item.value}
-        </h3>
-
-        <p className="mt-2 text-[11px] text-[#9AACA4] sm:text-xs">
-          {item.description}
-        </p>
-      </div>
-    </div>
-  );
+  return new Intl.DateTimeFormat("en-US", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(date);
 }
 
-// Appointment Status
-function StatusBadge({ status }: { status: string }) {
+function formatTime(value?: string) {
+  if (!value) return "Time not specified";
+  return value;
+}
+
+function formatCurrency(amount?: number, currency = "BDT") {
+  if (typeof amount !== "number") return "—";
+
+  return new Intl.NumberFormat("en-BD", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+function getErrorMessage(error: unknown) {
+  if (error instanceof Error) return error.message;
+
+  return "Unable to load dashboard data. Please try again.";
+}
+
+function StatusBadge({ status }: { status?: string }) {
+  const normalized = (status || "pending").toLowerCase();
+
   const styles: Record<string, string> = {
-    Confirmed: "bg-[#E8F7F0] text-[#08796D]",
-    Pending: "bg-[#FFF5E8] text-[#B7791F]",
-    Completed: "bg-[#EEF2FF] text-[#5265C7]",
-    Cancelled: "bg-[#FCEEF2] text-[#C45C79]",
+    confirmed: "bg-blue-50 text-blue-700 ring-blue-200",
+    pending: "bg-amber-50 text-amber-700 ring-amber-200",
+    completed: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    cancelled: "bg-red-50 text-red-700 ring-red-200",
+    rejected: "bg-red-50 text-red-700 ring-red-200",
+    paid: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    unpaid: "bg-amber-50 text-amber-700 ring-amber-200",
   };
 
   return (
     <span
-      className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-semibold sm:text-xs ${
-        styles[status] ?? "bg-gray-100 text-gray-600"
+      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold capitalize ring-1 ring-inset ${
+        styles[normalized] || "bg-slate-50 text-slate-600 ring-slate-200"
       }`}
     >
-      {status}
+      {normalized}
     </span>
   );
 }
 
-// Doctor Dashboard Content
-async function DoctorDashboardContent() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+function StatCard({
+  title,
+  value,
+  description,
+  icon: Icon,
+  iconClass,
+}: {
+  title: string;
+  value: number | string;
+  description: string;
+  icon: typeof CalendarDays;
+  iconClass: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:p-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-sm font-medium text-slate-500">{title}</p>
 
-  if (!session?.user) {
-    redirect("/login");
-  }
+          <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+            {value}
+          </p>
 
-  const role = (
-    session.user as typeof session.user & {
-      role?: string;
-    }
-  ).role;
+          <p className="mt-2 text-xs text-slate-500">{description}</p>
+        </div>
 
-  if (role !== "doctor") {
-    redirect(dashboardRoutes[role ?? ""] ?? "/login");
-  }
+        <div className={`rounded-xl p-3 ${iconClass}`}>
+          <Icon className="h-6 w-6" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EmptyState() {
+  return (
+    <div className="flex flex-col items-center justify-center px-5 py-14 text-center">
+      <div className="rounded-2xl bg-emerald-50 p-4">
+        <CalendarDays className="h-8 w-8 text-emerald-700" />
+      </div>
+
+      <h3 className="mt-4 text-base font-semibold text-slate-900">
+        No appointments found
+      </h3>
+
+      <p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">
+        Your upcoming appointments will appear here when patients book
+        consultations with you.
+      </p>
+    </div>
+  );
+}
+
+function AppointmentRow({
+  appointment,
+}: {
+  appointment: DoctorDashboardAppointment;
+}) {
+  // patient type contains name, email, avatarUrl and id.
+  const patientName = appointment.patient?.name || "Patient";
 
   return (
-    <div className="w-full min-w-0 space-y-6 sm:space-y-8">
-      {/* Page Heading */}
-      <section className="flex min-w-0 flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#08796D] sm:text-xs sm:tracking-[0.18em]">
-            Doctor Portal / Overview
-          </p>
-
-          <h1 className="mt-2 break-words text-2xl font-bold tracking-tight text-[#073B3A] sm:text-3xl">
-            Welcome to Your Dashboard
-          </h1>
-
-          <p className="mt-2 max-w-xl text-xs leading-6 text-[#82958D] sm:text-sm">
-            Manage your appointments, patients, and consultation schedule from
-            one place.
-          </p>
+    <div className="grid gap-4 border-b border-slate-100 px-5 py-5 last:border-b-0 sm:px-6 lg:grid-cols-[1.4fr_1fr_1fr_auto] lg:items-center">
+      <div className="flex min-w-0 items-center gap-3">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-sm font-bold text-emerald-700">
+          {patientName.charAt(0).toUpperCase()}
         </div>
 
-        <div className="flex w-fit shrink-0 items-center gap-2 rounded-xl border border-[#DCEAE3] bg-white px-3 py-2 text-xs font-medium text-[#526B61]">
-          <Activity size={15} className="text-[#08796D]" />
-          Doctor Overview
-        </div>
-      </section>
-
-      {/* Preview Notice */}
-      <div className="flex min-w-0 items-start gap-3 rounded-xl border border-[#F1E2BD] bg-[#FFFAED] p-3 sm:p-3.5">
-        <Activity size={18} className="mt-0.5 shrink-0 text-[#B7791F]" />
-
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-[#8A641D]">
-            Preview Dashboard
+          <p className="truncate text-sm font-semibold text-slate-900">
+            {patientName}
           </p>
 
-          <p className="mt-1 text-xs leading-5 text-[#9B7A3E]">
-            The displayed statistics, appointments, and schedule are sample
-            data. Live backend integration will be added later.
+          <p className="mt-1 truncate text-xs text-slate-500">
+            {appointment.bookingReference || appointment.id}
           </p>
         </div>
       </div>
 
-      {/* Statistics */}
-      <section className="min-w-0">
-        <div className="mb-4">
-          <h2 className="text-lg font-bold text-[#173E37]">Your Performance</h2>
+      <div>
+        <div className="flex items-center gap-2 text-sm text-slate-700">
+          <CalendarDays className="h-4 w-4 text-slate-400" />
+          {formatDate(appointment.appointmentDate)}
+        </div>
 
-          <p className="mt-1 text-xs text-[#91A39B]">
-            A quick overview of your clinical activities
+        <div className="mt-1 flex items-center gap-2 text-xs text-slate-500">
+          <Clock className="h-3.5 w-3.5" />
+          {formatTime(appointment.slot?.startTime)}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <StatusBadge status={appointment.status} />
+
+        {appointment.paymentStatus && (
+          <StatusBadge status={appointment.paymentStatus} />
+        )}
+      </div>
+
+      <div className="text-sm font-semibold text-slate-800 lg:text-right">
+        {formatCurrency(
+          appointment.consultationFee,
+          appointment.currency || "BDT"
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function DoctorDashboardPage() {
+  const [data, setData] = useState<DoctorDashboardOverview | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    getDoctorDashboardOverview()
+      .then((result) => {
+        if (!active) return;
+
+        setData(result);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+
+        setError(getErrorMessage(err));
+        setData(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const loadDashboard = useCallback(async () => {
+    setRefreshing(true);
+    setError(null);
+
+    try {
+      const result = await getDoctorDashboardOverview();
+      setData(result);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
+
+  const stats = data?.stats;
+  const appointments = data?.appointments || [];
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center px-4">
+        <div className="text-center">
+          <LoaderCircle className="mx-auto h-9 w-9 animate-spin text-emerald-700" />
+
+          <p className="mt-4 text-sm text-slate-500">
+            Loading doctor dashboard...
           </p>
         </div>
+      </div>
+    );
+  }
 
-        <div className="grid min-w-0 grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-4 xl:grid-cols-4">
-          {statistics.map((item) => (
-            <StatCard key={item.title} item={item} />
-          ))}
+  return (
+    <main className="min-h-full w-full bg-slate-50/70 px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-9 xl:px-10">
+      <div className="mx-auto w-full max-w-[1600px] space-y-7">
+        {/* Breadcrumb and navigation */}
+        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex items-center gap-2 text-sm"
+          >
+            <Link
+              href="/dashboard/doctor"
+              className="font-medium text-slate-500 transition hover:text-emerald-700"
+            >
+              Dashboard
+            </Link>
+
+            <ChevronRight className="h-4 w-4 text-slate-400" />
+
+            <span
+              aria-current="page"
+              className="font-semibold text-emerald-800"
+            >
+              Doctor
+            </span>
+          </nav>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
+            >
+              <Home className="h-4 w-4" />
+              Home
+            </Link>
+
+            <Link
+              href="/dashboard/doctor"
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800"
+            >
+              <LayoutDashboard className="h-4 w-4" />
+              Dashboard
+            </Link>
+          </div>
         </div>
-      </section>
 
-      {/* Main Dashboard Grid */}
-      <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[1.6fr_1fr] xl:gap-6">
-        {/* Today's Appointments */}
-        <section className="min-w-0 overflow-hidden rounded-2xl border border-[#E4ECE7] bg-white shadow-sm">
-          <div className="flex flex-col gap-3 border-b border-[#EDF2EF] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-            <div className="min-w-0">
-              <h2 className="text-base font-bold text-[#173E37]">
-                Today&apos;s Appointments
-              </h2>
+        {/* Page heading */}
+        <section className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <div className="rounded-xl bg-emerald-100 p-2.5">
+                <Stethoscope className="h-6 w-6 text-emerald-800" />
+              </div>
 
-              <p className="mt-1 text-xs text-[#91A39B]">
-                Your upcoming and completed consultations
-              </p>
+              <div>
+                <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                  Doctor Dashboard
+                </h1>
+
+                <p className="mt-1 text-sm text-slate-500">
+                  Manage your consultations and monitor your practice.
+                </p>
+              </div>
             </div>
 
-            <span className="inline-flex w-fit items-center gap-2 rounded-lg bg-[#E8F7F0] px-3 py-2 text-xs font-semibold text-[#08796D]">
-              <CalendarDays size={14} />4 Appointments
-            </span>
+            {data?.doctor?.professionalTitle && (
+              <p className="mt-4 text-sm font-medium text-emerald-800">
+                {data.doctor.professionalTitle}
+              </p>
+            )}
           </div>
 
-          <div className="w-full overflow-x-auto">
-            <table className="w-full min-w-[590px] text-left">
-              <thead className="bg-[#F8FAF9]">
-                <tr className="text-[11px] font-semibold uppercase tracking-wider text-[#91A39B]">
-                  <th className="px-4 py-4 sm:px-5">Patient</th>
-                  <th className="px-4 py-4 sm:px-5">Time</th>
-                  <th className="px-4 py-4 sm:px-5">Consultation</th>
-                  <th className="px-4 py-4 sm:px-5">Status</th>
-                </tr>
-              </thead>
+          <button
+            type="button"
+            onClick={loadDashboard}
+            disabled={refreshing}
+            className="inline-flex items-center justify-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-emerald-300 hover:text-emerald-800 disabled:cursor-not-allowed disabled:opacity-60 sm:self-center"
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+            />
+            {refreshing ? "Refreshing..." : "Refresh"}
+          </button>
+        </section>
 
-              <tbody className="divide-y divide-[#EDF2EF]">
-                {appointments.map((appointment) => (
-                  <tr
-                    key={`${appointment.name}-${appointment.time}`}
-                    className="transition hover:bg-[#FAFCFB]"
-                  >
-                    <td className="px-4 py-4 sm:px-5">
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${appointment.avatar}`}
-                        >
-                          {appointment.initials}
-                        </div>
+        {/* Error state */}
+        {error && (
+          <div
+            role="alert"
+            className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex items-start gap-3">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
 
-                        <div className="min-w-0">
-                          <p className="whitespace-nowrap text-sm font-semibold text-[#294A43]">
-                            {appointment.name}
-                          </p>
+              <div>
+                <p className="text-sm font-semibold text-red-800">
+                  Unable to load dashboard data
+                </p>
 
-                          <p className="mt-1 text-xs text-[#91A39B]">
-                            {appointment.type}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
+                <p className="mt-1 text-sm text-red-700">{error}</p>
+              </div>
+            </div>
 
-                    <td className="px-4 py-4 sm:px-5">
-                      <p className="whitespace-nowrap text-sm font-medium text-[#526B61]">
-                        {appointment.time}
-                      </p>
-                    </td>
-
-                    <td className="px-4 py-4 sm:px-5">
-                      <div className="flex items-center gap-2 whitespace-nowrap text-xs text-[#526B61]">
-                        {appointment.mode === "Video Consultation" ? (
-                          <Video size={15} />
-                        ) : (
-                          <Users size={15} />
-                        )}
-                        {appointment.mode}
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-4 sm:px-5">
-                      <StatusBadge status={appointment.status} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <button
+              type="button"
+              onClick={loadDashboard}
+              disabled={refreshing}
+              className="rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-60"
+            >
+              Try again
+            </button>
           </div>
+        )}
 
-          <div className="border-t border-[#EDF2EF] px-4 py-3 sm:hidden">
-            <p className="text-center text-[10px] text-[#91A39B]">
-              Swipe horizontally to view all appointment details.
+        {/* Statistics */}
+        <section>
+          <div className="mb-4">
+            <h2 className="text-lg font-bold text-slate-900">Overview</h2>
+
+            <p className="mt-1 text-sm text-slate-500">
+              Your practice statistics at a glance.
             </p>
           </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              title="Total Appointments"
+              value={stats?.totalAppointments ?? 0}
+              description="All booked appointments"
+              icon={CalendarDays}
+              iconClass="bg-blue-50 text-blue-700"
+            />
+
+            <StatCard
+              title="Today's Appointments"
+              value={stats?.todayAppointments ?? 0}
+              description="Appointments scheduled today"
+              icon={Clock}
+              iconClass="bg-amber-50 text-amber-700"
+            />
+
+            <StatCard
+              title="Completed"
+              value={stats?.completedAppointments ?? 0}
+              description="Successfully completed consultations"
+              icon={CheckCircle2}
+              iconClass="bg-emerald-50 text-emerald-700"
+            />
+
+            <StatCard
+              title="Total Patients"
+              value={stats?.totalPatients ?? 0}
+              description="Patients in your practice"
+              icon={Users}
+              iconClass="bg-violet-50 text-violet-700"
+            />
+          </div>
         </section>
 
-        {/* Upcoming Schedule */}
-        <section className="min-w-0 overflow-hidden rounded-2xl border border-[#E4ECE7] bg-white shadow-sm">
-          <div className="flex items-center justify-between gap-3 border-b border-[#EDF2EF] p-4 sm:p-5">
-            <div className="min-w-0">
-              <h2 className="text-base font-bold text-[#173E37]">
-                Upcoming Schedule
+        {/* Appointments */}
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">
+                Recent Appointments
               </h2>
 
-              <p className="mt-1 text-xs text-[#91A39B]">
-                Your next consultation sessions
+              <p className="mt-1 text-sm text-slate-500">
+                Review your latest patient bookings.
               </p>
             </div>
 
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#5265C7]">
-              <Clock3 size={20} />
+            <div className="inline-flex items-center gap-2 self-start rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+              <Activity className="h-4 w-4" />
+              {appointments.length} appointments
             </div>
           </div>
 
-          <div className="space-y-5 p-4 sm:p-5">
-            {schedule.map((item, index) => (
-              <div
-                key={`${item.patient}-${item.time}`}
-                className="flex min-w-0 gap-3"
-              >
-                <div className="w-[76px] shrink-0 pt-1">
-                  <p className="text-xs font-semibold text-[#526B61]">
-                    {item.time}
-                  </p>
-                </div>
-
-                <div className="relative flex min-w-0 flex-1 gap-3">
-                  <div className="relative flex w-3 shrink-0 justify-center">
-                    <div
-                      className={`z-10 mt-1 h-3 w-3 rounded-full ${item.color}`}
-                    />
-
-                    {index !== schedule.length - 1 && (
-                      <div className="absolute top-4 h-[calc(100%+12px)] w-px bg-[#E4ECE7]" />
-                    )}
-                  </div>
-
-                  <div className="min-w-0 pb-1">
-                    <p className="text-sm font-semibold text-[#294A43]">
-                      {item.title}
-                    </p>
-
-                    <p className="mt-1 truncate text-xs text-[#91A39B]">
-                      {item.patient}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="border-t border-[#EDF2EF] p-4 sm:p-5">
-            <div className="flex items-center gap-2 text-xs text-[#82958D]">
-              <ClipboardList size={16} />
-              <span>Schedule preview</span>
+          {appointments.length > 0 ? (
+            <div>
+              {appointments.map((appointment) => (
+                <AppointmentRow
+                  key={appointment.id}
+                  appointment={appointment}
+                />
+              ))}
             </div>
-          </div>
+          ) : (
+            <EmptyState />
+          )}
         </section>
-      </div>
 
-      {/* Bottom Summary */}
-      <section className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-        <div className="flex min-w-0 items-center gap-4 rounded-2xl border border-[#E4ECE7] bg-white p-4 shadow-sm sm:p-5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#08796D] sm:h-12 sm:w-12">
-            <CheckCircle2 size={23} />
+        {/* Footer navigation */}
+        <div className="flex flex-col gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div>
+            <h3 className="font-semibold text-slate-900">
+              Need to go somewhere else?
+            </h3>
+
+            <p className="mt-1 text-sm text-slate-600">
+              Navigate back to your main dashboard or CuraNova homepage.
+            </p>
           </div>
 
-          <div className="min-w-0">
-            <p className="text-xs text-[#82958D]">Confirmed Appointments</p>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/dashboard/doctor"
+              className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
+            >
+              Dashboard
+              <ArrowUpRight className="h-4 w-4" />
+            </Link>
 
-            <h3 className="mt-1 text-2xl font-bold text-[#073B3A]">06</h3>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-900"
+            >
+              <Home className="h-4 w-4" />
+              Homepage
+            </Link>
           </div>
         </div>
-
-        <div className="flex min-w-0 items-center gap-4 rounded-2xl border border-[#E4ECE7] bg-white p-4 shadow-sm sm:p-5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FFF5E8] text-[#D58A31] sm:h-12 sm:w-12">
-            <Clock3 size={23} />
-          </div>
-
-          <div className="min-w-0">
-            <p className="text-xs text-[#82958D]">Pending Appointments</p>
-
-            <h3 className="mt-1 text-2xl font-bold text-[#073B3A]">02</h3>
-          </div>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-// Loading Fallback
-function DashboardFallback() {
-  return (
-    <div className="flex min-h-[50vh] items-center justify-center">
-      <div className="text-center">
-        <div className="mx-auto h-9 w-9 animate-spin rounded-full border-4 border-[#DCEAE3] border-t-[#08796D]" />
-
-        <p className="mt-4 text-sm text-[#82958D]">
-          Loading doctor dashboard...
-        </p>
       </div>
-    </div>
-  );
-}
-
-// Doctor Dashboard Page
-export default function DoctorDashboardPage() {
-  return (
-    <Suspense fallback={<DashboardFallback />}>
-      <DoctorDashboardContent />
-    </Suspense>
+    </main>
   );
 }

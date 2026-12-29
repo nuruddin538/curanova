@@ -326,7 +326,7 @@ export default function AIAssistantClient() {
   return (
     <main className="min-h-[calc(100vh-64px)] bg-[#F3F8F6] px-3 py-5 sm:px-6 sm:py-8">
       <div className="mx-auto max-w-5xl">
-        <section className="mb-5 overflow-hidden rounded-3xl bg-gradient-to-br from-[#073B3A] via-[#075B53] to-[#0B806C] p-5 text-white shadow-lg sm:p-7">
+        <section className="mb-5 overflow-hidden rounded-3xl bg-linear-to-br from-[#073B3A] via-[#075B53] to-[#0B806C] p-5 text-white shadow-lg sm:p-7">
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-emerald-50">

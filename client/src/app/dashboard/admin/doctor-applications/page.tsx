@@ -4,7 +4,7 @@ import AdminDoctorApplicationsClient from "@/components/dashboard/admin/admin-do
 export default function AdminDoctorApplicationsPage() {
   return (
     <AdminDashboardShell>
-      <AdminDoctorApplicationsClient />
+      <AdminDoctorApplicationsClient initialRole="doctor" />
     </AdminDashboardShell>
   );
 }

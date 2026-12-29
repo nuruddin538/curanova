@@ -22,7 +22,6 @@ import {
   Ticket,
   FileText,
   UserRoundCog,
-  BriefcaseMedical,
 } from "lucide-react";
 
 interface AdminDashboardShellProps {
@@ -49,8 +48,8 @@ const navigationGroups = [
         href: "/dashboard/admin/doctors",
       },
       {
-        label: "Doctors",
-        icon: BriefcaseMedical,
+        label: "Doctor Management",
+        icon: Building2,
         href: "/dashboard/admin/doctor-management",
       },
       {

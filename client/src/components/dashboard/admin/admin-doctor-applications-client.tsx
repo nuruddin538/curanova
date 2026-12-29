@@ -15,6 +15,8 @@ import {
   FileText,
   Filter,
   Loader2,
+  Home,
+  LayoutDashboard,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -24,6 +26,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import Link from "next/link";
 
 import {
   getAdminDoctorApplication,
@@ -395,12 +398,16 @@ function ApplicationDetails({
   );
 }
 
-export default function AdminDoctorApplicationsClient() {
+export default function AdminDoctorApplicationsClient({
+  initialRole = "doctor",
+}: {
+  initialRole?: RoleFilter;
+}) {
   const [applications, setApplications] = useState<AdminDoctorApplication[]>(
     []
   );
   const [status, setStatus] = useState<StatusFilter>("pending");
-  const [requestedRole, setRequestedRole] = useState<RoleFilter>("doctor");
+  const [requestedRole, setRequestedRole] = useState<RoleFilter>(initialRole);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -564,23 +571,43 @@ export default function AdminDoctorApplicationsClient() {
             Administration
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-            Doctor Applications
+            {requestedRole === "operator"
+              ? "Operator Applications"
+              : requestedRole === "all"
+              ? "Role Applications"
+              : "Doctor Applications"}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-            Review submitted applications, verify professional documents, and
-            manage applicant approvals.
+            Review doctor and operator applications, verify submitted
+            information and documents, and manage role approvals.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void loadApplications(true)}
-          disabled={refreshing || loading}
-          className="inline-flex items-center justify-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50 sm:self-auto"
-        >
-          <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
-          Refresh
-        </button>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+          <Link
+            href="/"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800"
+          >
+            <Home size={16} />
+            Home
+          </Link>
+          <Link
+            href="/dashboard/admin"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-semibold text-teal-800 shadow-sm transition hover:bg-teal-100"
+          >
+            <LayoutDashboard size={16} />
+            Dashboard
+          </Link>
+          <button
+            type="button"
+            onClick={() => void loadApplications(true)}
+            disabled={refreshing || loading}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
+          >
+            <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

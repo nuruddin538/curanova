@@ -104,6 +104,7 @@ export default function OperatorSchedulePage() {
   const [context, setContext] = useState<OperatorContext | null>(null);
 
   const [selectedClinicId, setSelectedClinicId] = useState("");
+  const [selectedDoctorId, setSelectedDoctorId] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
   const [todayDate, setTodayDate] = useState("");
 
@@ -207,6 +208,11 @@ export default function OperatorSchedulePage() {
       return;
     }
 
+    if (!selectedDoctorId) {
+      setError("Please select an approved doctor for this clinic.");
+      return;
+    }
+
     if (!selectedDate) {
       setError("Please select a schedule date.");
       return;
@@ -226,6 +232,7 @@ export default function OperatorSchedulePage() {
 
     const payload: CreateOperatorSlotPayload = {
       clinicId: selectedClinicId,
+      doctorId: selectedDoctorId,
       date: selectedDate,
       startTime: form.startTime,
       endTime: form.endTime,
@@ -317,6 +324,9 @@ export default function OperatorSchedulePage() {
   const selectedClinic = context?.clinics.find(
     (clinic) => clinic.id === selectedClinicId
   );
+  const selectedClinicDoctors =
+    context?.doctorsByClinic.find((item) => item.clinicId === selectedClinicId)
+      ?.doctors ?? [];
 
   // Context loading state
   if (isContextLoading) {
@@ -371,9 +381,8 @@ export default function OperatorSchedulePage() {
           </h1>
 
           <p className="mt-2 text-sm leading-6 text-slate-600">
-            Your doctor profile does not currently have an active and approved
-            clinic association. Please contact the administrator to review your
-            clinic affiliation.
+            You do not currently manage an active and approved clinic. Please
+            contact the administrator to review your operator application.
           </p>
 
           <Link
@@ -433,18 +442,18 @@ export default function OperatorSchedulePage() {
               </div>
 
               <div className="min-w-0">
-                <p className="text-sm text-teal-100">Doctor profile</p>
+                <p className="text-sm text-teal-100">Clinic manager</p>
 
                 <h2 className="mt-1 text-lg font-bold">
                   {context.operator.name}
                 </h2>
 
                 <p className="mt-1 text-sm text-teal-100">
-                  {context.doctor.professionalTitle}
+                  {context.operator.email}
                 </p>
 
                 <p className="mt-3 text-xs text-teal-100">
-                  {context.doctor.experienceYears} years of experience
+                  Manage schedules for approved doctors in your clinics.
                 </p>
               </div>
             </div>
@@ -462,12 +471,41 @@ export default function OperatorSchedulePage() {
             <select
               id="clinic"
               value={selectedClinicId}
-              onChange={(event) => setSelectedClinicId(event.target.value)}
+              onChange={(event) => {
+                setSelectedClinicId(event.target.value);
+                setSelectedDoctorId("");
+              }}
               className="mt-3 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
             >
               {context.clinics.map((clinic) => (
                 <option key={clinic.id} value={clinic.id}>
                   {clinic.name}
+                </option>
+              ))}
+            </select>
+
+            <label
+              htmlFor="doctor"
+              className="mt-4 flex items-center gap-2 text-sm font-semibold text-slate-700"
+            >
+              <Stethoscope className="h-4 w-4 text-teal-700" />
+              Select doctor
+            </label>
+            <select
+              id="doctor"
+              value={selectedDoctorId}
+              onChange={(event) => setSelectedDoctorId(event.target.value)}
+              disabled={selectedClinicDoctors.length === 0}
+              className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:opacity-50"
+            >
+              <option value="">
+                {selectedClinicDoctors.length
+                  ? "Choose a doctor"
+                  : "No approved doctors in this clinic"}
+              </option>
+              {selectedClinicDoctors.map((doctor) => (
+                <option key={doctor.id} value={doctor.id}>
+                  {doctor.name} — {doctor.professionalTitle}
                 </option>
               ))}
             </select>
@@ -691,7 +729,12 @@ export default function OperatorSchedulePage() {
 
               <button
                 type="submit"
-                disabled={isSubmitting || !selectedClinicId || !selectedDate}
+                disabled={
+                  isSubmitting ||
+                  !selectedClinicId ||
+                  !selectedDoctorId ||
+                  !selectedDate
+                }
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isSubmitting ? (

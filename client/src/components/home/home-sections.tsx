@@ -161,7 +161,10 @@ export default function HomeSections() {
   return (
     <>
       {/* FEATURED MEDICAL SPECIALISTS */}
-      <section className="bg-white px-5 py-20 sm:px-8 lg:px-12 lg:py-24">
+      <section
+        id="how-it-works"
+        className="bg-white px-5 py-20 sm:px-8 lg:px-12 lg:py-24 scroll-mt-24"
+      >
         <div className="mx-auto max-w-7xl">
           <SectionHeading
             eyebrow="Meet our specialists"
@@ -289,7 +292,10 @@ export default function HomeSections() {
       </section>
 
       {/* BROWSE BY DEPARTMENT */}
-      <section className="bg-[#f4faf7] px-5 py-20 sm:px-8 lg:px-12 lg:py-24">
+      <section
+        id="departments"
+        className="bg-[#f4faf7] px-5 py-20 sm:px-8 lg:px-12 lg:py-24 scroll-mt-24"
+      >
         <div className="mx-auto max-w-7xl">
           <SectionHeading
             eyebrow="Find your specialty"

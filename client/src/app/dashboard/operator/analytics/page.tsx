@@ -25,10 +25,7 @@ import {
 import { apiRequest, ApiError } from "@/lib/services/api";
 
 interface OperatorAnalytics {
-  doctor: {
-    id: string;
-    professionalTitle: string;
-  };
+  clinicCount: number;
   revenue: {
     totalRevenue: number;
     currency: "BDT";
@@ -44,8 +41,7 @@ interface OperatorAnalytics {
     period: "last-12-months";
     timezone: "Asia/Dhaka";
     data: {
-      year: number;
-      month: number;
+      month: string;
       totalAppointments: number;
       completedAppointments: number;
       cancelledAppointments: number;
@@ -72,11 +68,10 @@ function formatCurrency(amount: number, currency = "BDT") {
   }).format(amount);
 }
 
-function formatMonth(year: number, month: number) {
-  return new Date(year, month - 1).toLocaleDateString("en", {
-    month: "short",
-    year: "2-digit",
-  });
+function formatMonth(value: string) {
+  const date = new Date(`${value}-01T12:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("en", { month: "short", year: "2-digit" });
 }
 
 function StatCard({
@@ -162,7 +157,7 @@ export default function OperatorAnalyticsPage() {
   const chartData = useMemo(
     () =>
       analytics?.monthlyVolume.data.map((item) => ({
-        month: formatMonth(item.year, item.month),
+        month: formatMonth(item.month),
         appointments: item.totalAppointments,
         completed: item.completedAppointments,
         cancelled: item.cancelledAppointments,
@@ -217,7 +212,8 @@ export default function OperatorAnalyticsPage() {
             Analytics Overview
           </h1>
           <p className="mt-2 text-sm text-slate-500">
-            Monitor your appointments, revenue, and patient feedback.
+            Monitor appointments, revenue, and patient feedback across your
+            managed clinics.
           </p>
         </div>
 

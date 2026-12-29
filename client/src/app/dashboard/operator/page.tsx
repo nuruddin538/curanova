@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
+  Building2,
   ArrowRight,
+  Home,
   CalendarDays,
   CalendarPlus,
   Clock3,
@@ -126,7 +128,7 @@ export default function OperatorDashboardPage() {
       ]);
 
       setOverview(overviewResult);
-      setAppointments(queueResult.data);
+      setAppointments(Array.isArray(queueResult?.data) ? queueResult.data : []);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Unable to load your dashboard."
@@ -195,7 +197,7 @@ export default function OperatorDashboardPage() {
 
   if (!overview) return null;
 
-  const { doctor, statistics } = overview;
+  const { operator, clinics, statistics } = overview;
 
   /* ------------------------------------------------------------------------ */
   /*                                    UI                                    */
@@ -207,8 +209,8 @@ export default function OperatorDashboardPage() {
       <section className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="mb-2 flex items-center gap-2 text-sm font-medium text-teal-700">
-            <Stethoscope className="h-4 w-4" />
-            Specialist Workspace
+            <Building2 className="h-4 w-4" />
+            Clinic Management Workspace
           </div>
 
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
@@ -220,17 +222,27 @@ export default function OperatorDashboardPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void loadDashboard(true)}
-          disabled={refreshing}
-          className="inline-flex w-fit items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <RefreshCw
-            className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-          />
-          Refresh
-        </button>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <Link
+            href="/"
+            className="inline-flex w-fit items-center justify-center gap-2 rounded-xl border border-teal-200 bg-white px-4 py-2.5 text-sm font-semibold text-teal-700 shadow-sm transition hover:bg-teal-50"
+          >
+            <Home className="h-4 w-4" />
+            Home
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => void loadDashboard(true)}
+            disabled={refreshing}
+            className="inline-flex w-fit items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+            />
+            Refresh
+          </button>
+        </div>
       </section>
 
       {error && (
@@ -240,7 +252,7 @@ export default function OperatorDashboardPage() {
         </div>
       )}
 
-      {/* Doctor Profile */}
+      {/* Operator Profile */}
       <section className="relative overflow-hidden rounded-2xl bg-linear-to-br from-teal-700 via-teal-600 to-cyan-700 p-6 text-white shadow-sm sm:p-8">
         <div className="pointer-events-none absolute -right-12 -top-16 h-64 w-64 rounded-full border-35 border-white/10" />
         <div className="pointer-events-none absolute -bottom-24 right-1/4 h-56 w-56 rounded-full bg-white/5 blur-2xl" />
@@ -253,28 +265,22 @@ export default function OperatorDashboardPage() {
 
             <div>
               <p className="text-sm font-medium text-teal-100">
-                Your professional profile
+                Clinic operator
               </p>
 
               <h2 className="mt-1 text-xl font-bold sm:text-2xl">
-                {doctor.professionalTitle || "Medical Specialist"}
+                {operator.name || "Clinic Manager"}
               </h2>
 
               <p className="mt-1 text-sm text-teal-100">
-                {doctor.experienceYears} years of professional experience
+                Managing {clinics} approved clinic{clinics === 1 ? "" : "s"}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 self-start rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium sm:self-center">
-            <span
-              className={`h-2.5 w-2.5 rounded-full ${
-                doctor.isAcceptingPatients ? "bg-emerald-300" : "bg-amber-300"
-              }`}
-            />
-            {doctor.isAcceptingPatients
-              ? "Accepting patients"
-              : "Not accepting new patients"}
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-300" />
+            Authorized clinic manager
           </div>
         </div>
       </section>
@@ -290,7 +296,7 @@ export default function OperatorDashboardPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
             title="Upcoming appointments"
             value={statistics.upcomingAppointments}
@@ -302,7 +308,7 @@ export default function OperatorDashboardPage() {
           <StatCard
             title="Active schedule slots"
             value={statistics.totalSlots}
-            description="Your currently active time slots"
+            description="Active slots across your clinics"
             icon={Clock3}
             iconClass="bg-teal-50 text-teal-600"
           />
@@ -310,9 +316,17 @@ export default function OperatorDashboardPage() {
           <StatCard
             title="Total appointments"
             value={statistics.totalAppointments}
-            description="All appointments assigned to you"
+            description="Appointments across managed clinics"
             icon={Users}
             iconClass="bg-violet-50 text-violet-600"
+          />
+
+          <StatCard
+            title="Approved doctors"
+            value={statistics.totalDoctors}
+            description="Doctors across managed clinics"
+            icon={Stethoscope}
+            iconClass="bg-amber-50 text-amber-600"
           />
         </div>
       </section>

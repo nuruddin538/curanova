@@ -46,13 +46,19 @@ export interface OperatorStatistics {
 }
 
 export interface OperatorOverview {
-  doctor: OperatorDoctor;
-  statistics: OperatorStatistics;
+  operator: { id: string; name: string; email: string };
+  clinics: number;
+  statistics: OperatorStatistics & { totalDoctors: number };
+}
+
+export interface OperatorDoctorSummary {
+  _id: string;
+  professionalTitle?: string;
 }
 
 export interface OperatorSlot {
   _id: string;
-  doctorId: string;
+  doctorId: string | OperatorDoctorSummary;
   clinicId: string;
   date: string;
   startTime: string;
@@ -73,7 +79,7 @@ export interface CreateOperatorSlotPayload {
   endTime: string;
   consultationFee: number;
   consultationMode: ConsultationMode;
-  clinicId?: string;
+  clinicId: string;
 }
 
 export interface UpdateOperatorSlotPayload {
@@ -115,7 +121,7 @@ export interface OperatorAppointment {
   _id: string;
   bookingReference?: string;
   patientId: OperatorPatient | string;
-  doctorId: string;
+  doctorId: string | OperatorDoctorSummary;
   clinicId?: OperatorClinic | string;
   slotId?: OperatorAppointmentSlot | string;
   appointmentDate: string;
@@ -340,6 +346,7 @@ export async function getOperatorOverview(): Promise<OperatorOverview> {
 
 export async function getOperatorSlots(params?: {
   date?: string;
+  doctorId?: string;
   from?: string;
   to?: string;
   clinicId?: string;
@@ -383,16 +390,41 @@ export async function getOperatorQueue(params?: {
   limit?: number;
   date?: string;
   status?: AppointmentStatus;
+  clinicId?: string;
 }): Promise<OperatorQueueResponse> {
   const query = buildQueryString(params ?? {});
+  const requestedPage = params?.page ?? 1;
+  const requestedLimit = params?.limit ?? 10;
 
-  const response = await operatorDashboardRequest<QueueApiResponse>(
-    `/queue${query}`
-  );
+  // Some backend versions return data as a direct array, while others
+  // return a nested { data, pagination } object. Support both shapes.
+  const response = await operatorDashboardRequest<
+    QueueApiResponse | OperatorAppointment[]
+  >(`/queue${query}`);
+
+  if (Array.isArray(response)) {
+    return {
+      data: response,
+      pagination: {
+        page: requestedPage,
+        limit: requestedLimit,
+        total: response.length,
+        totalPages: response.length > 0 ? 1 : 0,
+      },
+    };
+  }
+
+  const data = Array.isArray(response?.data) ? response.data : [];
+  const pagination = response?.pagination;
 
   return {
-    data: response.data,
-    pagination: response.pagination,
+    data,
+    pagination: {
+      page: pagination?.page ?? requestedPage,
+      limit: pagination?.limit ?? requestedLimit,
+      total: pagination?.total ?? data.length,
+      totalPages: pagination?.totalPages ?? (data.length > 0 ? 1 : 0),
+    },
   };
 }
 

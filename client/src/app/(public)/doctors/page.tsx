@@ -16,8 +16,7 @@ import {
   UserRound,
 } from "lucide-react";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 interface Department {
   id: string;
@@ -45,6 +44,7 @@ interface Doctor {
   languages: string[];
   averageRating: number;
   totalReviews: number;
+  isAcceptingPatients: boolean;
   departments: {
     _id: string;
     name: string;
@@ -101,9 +101,12 @@ export default function DoctorsPage() {
 
     const loadDepartments = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/api/v1/home/departments`, {
-          cache: "no-store",
-        });
+        const response = await fetch(
+          `${API_BASE_URL}/api/v1/home/departments`,
+          {
+            cache: "no-store",
+          }
+        );
 
         if (!response.ok) {
           throw new Error("Unable to load departments.");
@@ -464,6 +467,20 @@ export default function DoctorsPage() {
                         </div>
                       </div>
 
+                      <div className="mt-3">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                            doctor.isAcceptingPatients
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-amber-50 text-amber-700"
+                          }`}
+                        >
+                          {doctor.isAcceptingPatients
+                            ? "Accepting patients"
+                            : "Profile approved · Booking not enabled"}
+                        </span>
+                      </div>
+
                       <div className="mt-5 flex flex-wrap gap-2">
                         {doctor.departments.map((item) => (
                           <span
@@ -522,12 +539,21 @@ export default function DoctorsPage() {
                           View Profile
                         </Link>
 
-                        <Link
-                          href={`/appointments/book?doctorId=${doctor.id}`}
-                          className="rounded-xl bg-emerald-700 px-3 py-3 text-center text-sm font-semibold text-white transition hover:bg-emerald-800"
-                        >
-                          Book Appointment
-                        </Link>
+                        {doctor.isAcceptingPatients ? (
+                          <Link
+                            href={`/appointments/book?doctorId=${doctor.id}`}
+                            className="rounded-xl bg-emerald-700 px-3 py-3 text-center text-sm font-semibold text-white transition hover:bg-emerald-800"
+                          >
+                            Book Appointment
+                          </Link>
+                        ) : (
+                          <span
+                            className="rounded-xl bg-slate-100 px-3 py-3 text-center text-sm font-semibold text-slate-400"
+                            aria-disabled="true"
+                          >
+                            Booking unavailable
+                          </span>
+                        )}
                       </div>
                     </article>
                   ))}

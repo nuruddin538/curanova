@@ -9,6 +9,7 @@ import {
   CreditCard,
   HeartPulse,
   Sparkles,
+  BriefcaseBusiness,
 } from "lucide-react";
 
 const navigation = [
@@ -26,6 +27,11 @@ const navigation = [
     label: "AI Assistant",
     href: "/dashboard/patient/ai-assistant",
     icon: Sparkles,
+  },
+  {
+    label: "Apply for a Role",
+    href: "/dashboard/patient/applications",
+    icon: BriefcaseBusiness,
   },
   {
     label: "Payments",
@@ -46,7 +52,7 @@ export default function PatientDashboardLayout({
       <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 shadow-sm backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <Link
-            href="/dashboard/patient"
+            href="/"
             className="flex shrink-0 items-center gap-2 text-lg font-extrabold tracking-tight text-teal-800"
           >
             <span className="flex size-9 items-center justify-center rounded-xl bg-teal-700 text-white">
