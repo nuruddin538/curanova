@@ -44,13 +44,17 @@ app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 // ============================================
 
 const apiLimiter = rateLimit({
+  // CuraNova's frontend makes several API calls during page and dashboard
+  // initialization. 100 requests per 15 minutes was too restrictive for
+  // normal authenticated use, especially during local development.
   windowMs: 15 * 60 * 1000,
-  limit: 100,
+  limit: 1000,
   standardHeaders: "draft-8",
   legacyHeaders: false,
+  skip: (req) => req.method === "OPTIONS" || req.path === "/v1/health",
   message: {
     success: false,
-    message: "Too many requests. Please try again later.",
+    message: "Too many requests. Please wait a moment and try again.",
   },
 });
 

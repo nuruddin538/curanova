@@ -344,7 +344,8 @@ export const getAllDoctors: RequestHandler = async (req, res, next) => {
       return {
         id: String(doctor._id),
         name: authUser?.name || "Medical Specialist",
-        avatarUrl: authUser?.image || profile?.avatarUrl || null,
+        avatarUrl:
+          profile?.avatarUrl?.trim() || authUser?.image?.trim() || null,
         professionalTitle: doctor.professionalTitle,
         qualifications: doctor.qualifications,
         experienceYears: doctor.experienceYears,
@@ -448,7 +449,8 @@ export const getPublicDoctorById: RequestHandler = async (req, res, next) => {
       data: {
         id: String(doctor._id),
         name: authUser?.name || "Medical Specialist",
-        avatarUrl: authUser?.image || profile?.avatarUrl || null,
+        avatarUrl:
+          profile?.avatarUrl?.trim() || authUser?.image?.trim() || null,
         bio: profile?.bio || "",
         professionalTitle: doctor.professionalTitle,
         qualifications: doctor.qualifications || [],

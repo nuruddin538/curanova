@@ -61,6 +61,18 @@ const doctorApplicationSchema = z
       .min(2, "Professional title is required.")
       .max(120),
 
+    profileImageUrl: z
+      .string()
+      .trim()
+      .url("Please provide a valid profile image URL.")
+      .max(2048)
+      .refine(
+        (value) => /^https?:\/\//i.test(value),
+        "Profile image URL must use http:// or https://."
+      )
+      .optional()
+      .or(z.literal("")),
+
     qualifications: z
       .array(qualificationSchema)
       .min(1, "At least one qualification is required.")

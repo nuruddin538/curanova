@@ -20,13 +20,15 @@ const router = Router();
 // ============================================
 
 router.get("/available", getAvailableSlots);
+
+// Keep the fixed /my path before /:slotId so Express does not treat "my"
+// as a slot ID and return an invalid ObjectId response.
+router.get("/my", authenticate, authorize(USER_ROLES.DOCTOR), getMySlots);
 router.get("/:slotId", getSlotById);
 
 // ============================================
 // AUTHENTICATED DOCTOR ROUTES
 // ============================================
-
-router.get("/my", authenticate, authorize(USER_ROLES.DOCTOR), getMySlots);
 
 router.post("/", authenticate, authorize(USER_ROLES.DOCTOR), createSlot);
 

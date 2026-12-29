@@ -215,6 +215,9 @@ export const createDoctorApplication: RequestHandler = async (
         userId: user._id,
         requestedRole: input.requestedRole,
         professionalTitle: input.professionalTitle,
+        ...(input.profileImageUrl
+          ? { profileImageUrl: input.profileImageUrl }
+          : {}),
         qualifications,
         licenseNumber: normalizedLicenseNumber,
         licenseCountry: normalizedLicenseCountry,
@@ -698,6 +701,11 @@ export const reviewDoctorApplication: RequestHandler = async (
               ? { passingYear: item.passingYear }
               : {}),
           }));
+
+        if (application.profileImageUrl) {
+          applicant.avatarUrl = application.profileImageUrl;
+          await applicant.save({ session });
+        }
 
         await Doctor.create(
           [

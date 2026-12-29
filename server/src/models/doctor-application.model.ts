@@ -33,6 +33,7 @@ export interface IDoctorApplication {
   requestedRole: ApplicationRole;
 
   professionalTitle?: string;
+  profileImageUrl?: string;
   qualifications: IApplicationQualification[];
 
   licenseNumber?: string;
@@ -148,6 +149,12 @@ const doctorApplicationSchema = new Schema<IDoctorApplication>(
       type: String,
       trim: true,
       maxlength: 120,
+    },
+
+    profileImageUrl: {
+      type: String,
+      trim: true,
+      maxlength: 2048,
     },
 
     qualifications: {

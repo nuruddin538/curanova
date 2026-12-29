@@ -107,7 +107,9 @@ router.use("/analytics", operatorAnalyticsRoutes);
 // ============================================
 
 router.use("/appointments", authenticate, appointmentRoutes);
-router.use("/slots", authenticate, slotRoutes);
+// Slot router protects doctor-management endpoints internally; public availability
+// endpoints must remain accessible to patients before authentication.
+router.use("/slots", slotRoutes);
 
 // ============================================
 // Payments

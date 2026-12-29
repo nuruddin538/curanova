@@ -106,7 +106,8 @@ export const getFeaturedDoctors: RequestHandler = async (req, res, next) => {
 
         name: authUser?.name || "Medical Specialist",
 
-        avatarUrl: authUser?.image || profile?.avatarUrl || null,
+        avatarUrl:
+          profile?.avatarUrl?.trim() || authUser?.image?.trim() || null,
 
         bio: profile?.bio || "",
 

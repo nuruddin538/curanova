@@ -188,16 +188,74 @@ export const sendAIMessage: RequestHandler = async (req, res, next) => {
       parts: [{ text: message.content }],
     }));
 
-    const response = await ai.models.generateContent({
+    // Gemini may temporarily return 503 (model overloaded) or 429 (rate limit).
+    // Retry transient provider errors with a short exponential backoff.
+    const generationConfig = {
       model: "gemini-3.8-flash",
       contents,
       config: {
         systemInstruction: buildSystemInstruction(departmentNames),
         temperature: 0.25,
         maxOutputTokens: 1200,
-        responseMimeType: "application/json",
+        responseMimeType: "application/json" as const,
       },
-    });
+    };
+
+    let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null =
+      null;
+    let providerError: unknown;
+    const retryableStatuses = new Set([429, 500, 502, 503, 504]);
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        response = await ai.models.generateContent(generationConfig);
+        providerError = undefined;
+        break;
+      } catch (error) {
+        providerError = error;
+        const status = Number(
+          error && typeof error === "object" && "status" in error
+            ? (error as { status?: unknown }).status
+            : 0
+        );
+
+        if (!retryableStatuses.has(status) || attempt === 2) {
+          break;
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 800 * 2 ** attempt));
+      }
+    }
+
+    if (!response) {
+      const status = Number(
+        providerError &&
+          typeof providerError === "object" &&
+          "status" in providerError
+          ? (providerError as { status?: unknown }).status
+          : 0
+      );
+
+      if (
+        status === 429 ||
+        status === 503 ||
+        status === 500 ||
+        status === 502 ||
+        status === 504
+      ) {
+        res.status(503).json({
+          success: false,
+          message:
+            "CuraNova AI is temporarily busy. Please wait a few seconds and try again.",
+          code: "AI_PROVIDER_TEMPORARILY_UNAVAILABLE",
+        });
+        return;
+      }
+
+      throw providerError instanceof Error
+        ? providerError
+        : new Error("The AI service could not generate a response.");
+    }
 
     const generatedText = response.text?.trim();
 
