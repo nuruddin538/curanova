@@ -342,7 +342,7 @@ export async function verifySslCommerzPayment(payload: GatewayCallback) {
         receiptNumber: `CNR-${payment.tranId}`,
       },
     },
-    { new: true }
+    { returnDocument: "after" }
   ).exec();
 
   if (updated) {
@@ -474,7 +474,7 @@ export async function markSslCommerzPaymentResult(
               cancelledAt: now,
             },
     },
-    { new: true }
+    { returnDocument: "after" }
   ).exec();
 
   await Appointment.findOneAndUpdate(

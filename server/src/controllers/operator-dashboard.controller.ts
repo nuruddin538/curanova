@@ -1,9 +1,9 @@
 import type { Request, Response } from "express";
-import { Types, type Document } from "mongoose";
+import { Types } from "mongoose";
 import { ZodError } from "zod";
 
 import User from "../models/user.model.js";
-import Doctor, { type DoctorDocument } from "../models/doctor.model.js";
+import Doctor from "../models/doctor.model.js";
 import Clinic from "../models/clinic.model.js";
 import Slot from "../models/slot.model.js";
 import Appointment from "../models/appointment.model.js";
@@ -22,204 +22,26 @@ import {
   createConsultationNoteSchema,
 } from "../validators/operator-dashboard.validator.js";
 
-type AuthUser = {
-  id: string;
-  email: string;
-  role: string;
-};
-
 type OperatorContext = {
-  user: Document;
-  doctor: DoctorDocument;
+  user: any;
+  clinics: any[];
+  clinicIds: Types.ObjectId[];
 };
 
-type SlotOverlapOptions = {
-  doctorId: Types.ObjectId;
-  date: Date;
-  startTime: string;
-  endTime: string;
-  excludeSlotId?: Types.ObjectId;
+const routeParam = (req: Request, key: string): string | undefined => {
+  const value = req.params[key];
+
+  return typeof value === "string"
+    ? value
+    : Array.isArray(value)
+    ? value[0]
+    : undefined;
 };
 
-/* -------------------------------------------------------------------------- */
-/*                                HELPERS                                     */
-/* -------------------------------------------------------------------------- */
+const queryString = (req: Request, key: string): string | undefined =>
+  typeof req.query[key] === "string" ? (req.query[key] as string) : undefined;
 
-/**
- * Express 5 route parameters can be string | string[] | undefined.
- * This helper safely returns a single string.
- */
-const getRouteParam = (req: Request, name: string): string | null => {
-  const value = req.params[name];
-
-  if (typeof value === "string") {
-    return value;
-  }
-
-  if (Array.isArray(value) && typeof value[0] === "string") {
-    return value[0];
-  }
-
-  return null;
-};
-
-const getQueryString = (req: Request, name: string): string | undefined => {
-  const value = req.query[name];
-
-  return typeof value === "string" ? value : undefined;
-};
-
-const sendError = (
-  res: Response,
-  error: unknown,
-  message = "Something went wrong."
-) => {
-  if (error instanceof ZodError) {
-    return res.status(400).json({
-      success: false,
-      message: "Validation failed.",
-      errors: error.issues,
-    });
-  }
-
-  if (
-    error instanceof Error &&
-    ["OPERATOR_PROFILE_NOT_FOUND", "DOCTOR_PROFILE_NOT_FOUND"].includes(
-      error.message
-    )
-  ) {
-    return res.status(403).json({
-      success: false,
-      message: "An approved doctor profile is required.",
-    });
-  }
-
-  if (error instanceof Error && error.message === "CLINIC_NOT_FOUND") {
-    return res.status(404).json({
-      success: false,
-      message: "Clinic not found or not accessible.",
-    });
-  }
-
-  if (error instanceof Error && error.message === "RESOURCE_NOT_FOUND") {
-    return res.status(404).json({
-      success: false,
-      message: "Requested resource was not found.",
-    });
-  }
-
-  if (error instanceof Error && error.message === "SLOT_OVERLAP") {
-    return res.status(409).json({
-      success: false,
-      message: "This slot overlaps with an existing schedule.",
-    });
-  }
-
-  if (error instanceof Error && error.message === "INVALID_STATUS") {
-    return res.status(400).json({
-      success: false,
-      message: "This status transition is not allowed.",
-    });
-  }
-
-  console.error("[Operator Dashboard]", error);
-
-  return res.status(500).json({
-    success: false,
-    message,
-  });
-};
-
-const getAuthUser = (res: Response): AuthUser | null => {
-  return (res.locals.authUser as AuthUser | undefined) ?? null;
-};
-
-/**
- * Better Auth user -> internal User profile -> Doctor profile.
- *
- * Doctor.userId references the internal User profile _id.
- * It does not reference Better Auth authUserId.
- */
-const getOperatorContext = async (res: Response): Promise<OperatorContext> => {
-  const authUser = getAuthUser(res);
-
-  if (!authUser?.id || authUser.role !== "operator") {
-    throw new Error("OPERATOR_PROFILE_NOT_FOUND");
-  }
-
-  const user = await User.findOne({
-    authUserId: authUser.id,
-    role: "operator",
-    status: "active",
-  });
-
-  if (!user) {
-    throw new Error("OPERATOR_PROFILE_NOT_FOUND");
-  }
-
-  const doctor = await Doctor.findOne({
-    userId: user._id,
-    verificationStatus: "approved",
-  });
-
-  if (!doctor) {
-    throw new Error("DOCTOR_PROFILE_NOT_FOUND");
-  }
-
-  return {
-    user,
-    doctor,
-  };
-};
-
-/**
- * Resolve a clinic associated with the authenticated doctor's profile.
- */
-const resolveClinic = async (doctorId: Types.ObjectId, clinicId?: string) => {
-  const doctor = await Doctor.findById(doctorId).select("clinicIds");
-
-  if (!doctor || !doctor.clinicIds?.length) {
-    throw new Error("CLINIC_NOT_FOUND");
-  }
-
-  let selectedClinicId: Types.ObjectId;
-
-  if (clinicId) {
-    if (!Types.ObjectId.isValid(clinicId)) {
-      throw new Error("CLINIC_NOT_FOUND");
-    }
-
-    selectedClinicId = new Types.ObjectId(clinicId);
-
-    const isAssociated = doctor.clinicIds.some(
-      (id) => id.toString() === selectedClinicId.toString()
-    );
-
-    if (!isAssociated) {
-      throw new Error("CLINIC_NOT_FOUND");
-    }
-  } else {
-    if (doctor.clinicIds.length !== 1) {
-      throw new Error("CLINIC_NOT_FOUND");
-    }
-
-    selectedClinicId = doctor.clinicIds[0] as Types.ObjectId;
-  }
-
-  const clinic = await Clinic.findOne({
-    _id: selectedClinicId,
-    verificationStatus: "approved",
-    isActive: true,
-  });
-
-  if (!clinic) {
-    throw new Error("CLINIC_NOT_FOUND");
-  }
-
-  return clinic;
-};
-
-const getDayRange = (date: Date) => {
+const dayRange = (date: Date) => {
   const start = new Date(date);
   start.setHours(0, 0, 0, 0);
 
@@ -229,96 +51,236 @@ const getDayRange = (date: Date) => {
   return { start, end };
 };
 
-/**
- * Detect overlapping active slots for the same doctor and date.
- *
- * Note: This performs an overlap check before writing. It does not by
- * itself serialize simultaneous requests; database-level concurrency
- * protection is a separate hardening step.
- */
-const assertNoSlotOverlap = async ({
-  doctorId,
-  date,
-  startTime,
-  endTime,
-  excludeSlotId,
-}: SlotOverlapOptions): Promise<void> => {
-  const { start, end } = getDayRange(date);
+async function getOperatorContext(res: Response): Promise<OperatorContext> {
+  const auth = res.locals.authUser as
+    | {
+        id?: string;
+        profileId?: string;
+        role?: string;
+      }
+    | undefined;
 
-  const query: Record<string, unknown> = {
-    doctorId,
-    date: {
-      $gte: start,
-      $lt: end,
-    },
+  if (!auth?.id || auth.role !== "operator") {
+    throw new Error("OPERATOR_PROFILE_NOT_FOUND");
+  }
+
+  const user = await User.findOne({
+    ...(auth.profileId && Types.ObjectId.isValid(auth.profileId)
+      ? { _id: new Types.ObjectId(auth.profileId) }
+      : { authUserId: auth.id }),
+    authUserId: auth.id,
+    role: "operator",
+    status: "active",
+  }).select("_id name email role");
+
+  if (!user) {
+    throw new Error("OPERATOR_PROFILE_NOT_FOUND");
+  }
+
+  const clinics = await Clinic.find({
+    operatorIds: user._id,
+    verificationStatus: "approved",
     isActive: true,
-    status: {
-      $ne: "blocked",
-    },
-    startTime: {
-      $lt: endTime,
-    },
-    endTime: {
-      $gt: startTime,
-    },
+  }).select("_id name slug address contact");
+
+  const clinicIds = clinics.map((clinic) => clinic._id as Types.ObjectId);
+
+  return {
+    user,
+    clinics,
+    clinicIds,
+  };
+}
+
+async function resolveManagedClinic(
+  context: OperatorContext,
+  clinicId?: string
+) {
+  if (!context.clinicIds.length) {
+    throw new Error("CLINIC_NOT_FOUND");
+  }
+
+  if (clinicId) {
+    if (!Types.ObjectId.isValid(clinicId)) {
+      throw new Error("CLINIC_NOT_FOUND");
+    }
+
+    const clinic = context.clinics.find(
+      (item) => item._id.toString() === clinicId
+    );
+
+    if (!clinic) {
+      throw new Error("CLINIC_NOT_FOUND");
+    }
+
+    return clinic;
+  }
+
+  if (context.clinics.length !== 1) {
+    throw new Error("CLINIC_SELECTION_REQUIRED");
+  }
+
+  return context.clinics[0];
+}
+
+async function resolveClinicDoctor(doctorId: string, clinicId: Types.ObjectId) {
+  if (!Types.ObjectId.isValid(doctorId)) {
+    throw new Error("DOCTOR_NOT_FOUND");
+  }
+
+  const doctor = await Doctor.findOne({
+    _id: new Types.ObjectId(doctorId),
+    clinicIds: clinicId,
+    verificationStatus: "approved",
+  });
+
+  if (!doctor) {
+    throw new Error("DOCTOR_NOT_FOUND");
+  }
+
+  return doctor;
+}
+
+function sendError(res: Response, error: unknown) {
+  if (error instanceof ZodError) {
+    return res.status(400).json({
+      success: false,
+      message: "Validation failed.",
+      errors: error.issues,
+    });
+  }
+
+  if (error instanceof Error) {
+    if (error.message === "OPERATOR_PROFILE_NOT_FOUND") {
+      return res.status(403).json({
+        success: false,
+        message: "Active operator profile was not found.",
+      });
+    }
+
+    if (error.message === "CLINIC_NOT_FOUND") {
+      return res.status(404).json({
+        success: false,
+        message: "Clinic not found or not accessible.",
+      });
+    }
+
+    if (error.message === "CLINIC_SELECTION_REQUIRED") {
+      return res.status(400).json({
+        success: false,
+        message: "Please select a clinic.",
+      });
+    }
+
+    if (error.message === "DOCTOR_NOT_FOUND") {
+      return res.status(404).json({
+        success: false,
+        message: "The selected doctor is not approved for this clinic.",
+      });
+    }
+
+    if (error.message === "RESOURCE_NOT_FOUND") {
+      return res.status(404).json({
+        success: false,
+        message: "Requested resource was not found.",
+      });
+    }
+
+    if (error.message === "SLOT_OVERLAP") {
+      return res.status(409).json({
+        success: false,
+        message: "This slot overlaps with an existing schedule.",
+      });
+    }
+
+    if (error.message === "INVALID_STATUS") {
+      return res.status(400).json({
+        success: false,
+        message: "This status transition is not allowed.",
+      });
+    }
+  }
+
+  console.error("[Operator Dashboard]", error);
+
+  return res.status(500).json({
+    success: false,
+    message: "Something went wrong while processing the operator request.",
+  });
+}
+
+async function assertNoSlotOverlap(
+  doctorId: Types.ObjectId,
+  date: Date,
+  startTime: string,
+  endTime: string,
+  excludeSlotId?: Types.ObjectId
+) {
+  const { start, end } = dayRange(date);
+
+  const filter: Record<string, unknown> = {
+    doctorId,
+    date: { $gte: start, $lt: end },
+    isActive: true,
+    status: { $ne: "blocked" },
+    startTime: { $lt: endTime },
+    endTime: { $gt: startTime },
   };
 
   if (excludeSlotId) {
-    query._id = {
-      $ne: excludeSlotId,
-    };
+    filter._id = { $ne: excludeSlotId };
   }
 
-  const overlappingSlot = await Slot.findOne(query).select("_id");
-
-  if (overlappingSlot) {
+  if (await Slot.exists(filter)) {
     throw new Error("SLOT_OVERLAP");
   }
-};
-
-/* -------------------------------------------------------------------------- */
-/*                                  OVERVIEW                                  */
-/* -------------------------------------------------------------------------- */
+}
 
 export const getOperatorOverview = async (_req: Request, res: Response) => {
   try {
-    const { doctor } = await getOperatorContext(res);
+    const context = await getOperatorContext(res);
 
-    const [upcomingAppointments, totalSlots, totalAppointments] =
+    const clinicFilter = {
+      clinicId: { $in: context.clinicIds },
+    };
+
+    const [upcomingAppointments, totalSlots, totalAppointments, totalDoctors] =
       await Promise.all([
         Appointment.countDocuments({
-          doctorId: doctor._id,
-          appointmentDate: {
-            $gte: new Date(),
-          },
+          ...clinicFilter,
+          appointmentDate: { $gte: new Date() },
           status: {
             $in: ["pending", "confirmed", "in-progress"],
           },
         }),
 
         Slot.countDocuments({
-          doctorId: doctor._id,
+          clinicId: { $in: context.clinicIds },
           isActive: true,
         }),
 
-        Appointment.countDocuments({
-          doctorId: doctor._id,
+        Appointment.countDocuments(clinicFilter),
+
+        Doctor.countDocuments({
+          clinicIds: { $in: context.clinicIds },
+          verificationStatus: "approved",
         }),
       ]);
 
     return res.status(200).json({
       success: true,
       data: {
-        doctor: {
-          id: doctor._id,
-          professionalTitle: doctor.professionalTitle,
-          experienceYears: doctor.experienceYears,
-          isAcceptingPatients: doctor.isAcceptingPatients,
+        operator: {
+          id: context.user._id.toString(),
+          name: context.user.name ?? "",
+          email: context.user.email ?? "",
         },
+        clinics: context.clinics.length,
         statistics: {
           upcomingAppointments,
           totalSlots,
           totalAppointments,
+          totalDoctors,
         },
       },
     });
@@ -327,30 +289,19 @@ export const getOperatorOverview = async (_req: Request, res: Response) => {
   }
 };
 
-/* -------------------------------------------------------------------------- */
-/*                              SCHEDULE & SLOTS                              */
-/* -------------------------------------------------------------------------- */
-
 export const createOperatorSlot = async (req: Request, res: Response) => {
   try {
-    const { doctor } = await getOperatorContext(res);
+    const context = await getOperatorContext(res);
     const data = createOperatorSlotSchema.parse(req.body);
 
-    const clinicId =
-      getQueryString(req, "clinicId") ??
-      (typeof req.body.clinicId === "string" ? req.body.clinicId : undefined);
+    const clinic = await resolveManagedClinic(context, data.clinicId);
 
-    const clinic = await resolveClinic(doctor._id, clinicId);
+    const doctor = await resolveClinicDoctor(data.doctorId, clinic._id);
 
     const date = new Date(data.date);
-    const { start } = getDayRange(date);
+    const { start } = dayRange(date);
 
-    await assertNoSlotOverlap({
-      doctorId: doctor._id,
-      date,
-      startTime: data.startTime,
-      endTime: data.endTime,
-    });
+    await assertNoSlotOverlap(doctor._id, date, data.startTime, data.endTime);
 
     const slot = await Slot.create({
       doctorId: doctor._id,
@@ -376,46 +327,56 @@ export const createOperatorSlot = async (req: Request, res: Response) => {
 
 export const getOperatorSlots = async (req: Request, res: Response) => {
   try {
-    const { doctor } = await getOperatorContext(res);
+    const context = await getOperatorContext(res);
 
-    const clinic = await resolveClinic(
-      doctor._id,
-      getQueryString(req, "clinicId")
-    );
+    const requestedClinicId = queryString(req, "clinicId");
 
-    const filter: Record<string, unknown> = {
-      doctorId: doctor._id,
-      clinicId: clinic._id,
+    const clinic = requestedClinicId
+      ? await resolveManagedClinic(context, requestedClinicId)
+      : null;
+
+    const filter: Record<string, any> = {
+      clinicId: clinic ? clinic._id : { $in: context.clinicIds },
     };
 
-    const dateQuery = getQueryString(req, "date");
-    const fromQuery = getQueryString(req, "from");
-    const toQuery = getQueryString(req, "to");
+    const doctorId = queryString(req, "doctorId");
 
-    if (dateQuery) {
-      const date = new Date(dateQuery);
+    if (doctorId) {
+      if (!Types.ObjectId.isValid(doctorId)) {
+        throw new Error("DOCTOR_NOT_FOUND");
+      }
 
-      if (Number.isNaN(date.getTime())) {
+      filter.doctorId = new Types.ObjectId(doctorId);
+    }
+
+    const date = queryString(req, "date");
+    const from = queryString(req, "from");
+    const to = queryString(req, "to");
+
+    if (date) {
+      const parsed = new Date(date);
+
+      if (Number.isNaN(parsed.getTime())) {
         return res.status(400).json({
           success: false,
           message: "Invalid date.",
         });
       }
 
-      const { start, end } = getDayRange(date);
+      const range = dayRange(parsed);
 
       filter.date = {
-        $gte: start,
-        $lt: end,
+        $gte: range.start,
+        $lt: range.end,
       };
-    } else if (fromQuery && toQuery) {
-      const from = new Date(fromQuery);
-      const to = new Date(toQuery);
+    } else if (from && to) {
+      const startDate = new Date(from);
+      const endDate = new Date(to);
 
       if (
-        Number.isNaN(from.getTime()) ||
-        Number.isNaN(to.getTime()) ||
-        from > to
+        Number.isNaN(startDate.getTime()) ||
+        Number.isNaN(endDate.getTime()) ||
+        startDate > endDate
       ) {
         return res.status(400).json({
           success: false,
@@ -423,19 +384,15 @@ export const getOperatorSlots = async (req: Request, res: Response) => {
         });
       }
 
-      const { start } = getDayRange(from);
-      const { end } = getDayRange(to);
-
       filter.date = {
-        $gte: start,
-        $lt: end,
+        $gte: dayRange(startDate).start,
+        $lt: dayRange(endDate).end,
       };
     }
 
-    const slots = await Slot.find(filter).sort({
-      date: 1,
-      startTime: 1,
-    });
+    const slots = await Slot.find(filter)
+      .populate("doctorId", "professionalTitle")
+      .sort({ date: 1, startTime: 1 });
 
     return res.status(200).json({
       success: true,
@@ -448,10 +405,10 @@ export const getOperatorSlots = async (req: Request, res: Response) => {
 
 export const updateOperatorSlot = async (req: Request, res: Response) => {
   try {
-    const { doctor } = await getOperatorContext(res);
+    const context = await getOperatorContext(res);
     const data = updateOperatorSlotSchema.parse(req.body);
 
-    const slotId = getRouteParam(req, "slotId");
+    const slotId = routeParam(req, "slotId");
 
     if (!slotId || !Types.ObjectId.isValid(slotId)) {
       throw new Error("RESOURCE_NOT_FOUND");
@@ -459,44 +416,38 @@ export const updateOperatorSlot = async (req: Request, res: Response) => {
 
     const slot = await Slot.findOne({
       _id: slotId,
-      doctorId: doctor._id,
+      clinicId: { $in: context.clinicIds },
     });
 
     if (!slot) {
       throw new Error("RESOURCE_NOT_FOUND");
     }
 
-    if (slot.status === "booked") {
+    if (slot.status === "booked" || slot.appointmentId) {
       return res.status(409).json({
         success: false,
-        message: "A booked slot cannot be edited or removed.",
+        message: "A booked slot cannot be edited.",
       });
     }
 
-    const nextStart = data.startTime ?? slot.startTime;
-    const nextEnd = data.endTime ?? slot.endTime;
+    const startTime = data.startTime ?? slot.startTime;
+    const endTime = data.endTime ?? slot.endTime;
 
-    if (nextEnd <= nextStart) {
+    if (endTime <= startTime) {
       return res.status(400).json({
         success: false,
         message: "End time must be later than start time.",
       });
     }
 
-    const willBeActive = data.isActive ?? slot.isActive;
-
-    const willBeAvailable =
-      data.status === "available" ||
-      (data.status === undefined && slot.status !== "blocked");
-
-    if (willBeActive && willBeAvailable) {
-      await assertNoSlotOverlap({
-        doctorId: doctor._id,
-        date: slot.date,
-        startTime: nextStart,
-        endTime: nextEnd,
-        excludeSlotId: slot._id,
-      });
+    if (data.isActive !== false && data.status !== "blocked") {
+      await assertNoSlotOverlap(
+        slot.doctorId,
+        slot.date,
+        startTime,
+        endTime,
+        slot._id
+      );
     }
 
     Object.assign(slot, data);
@@ -514,9 +465,8 @@ export const updateOperatorSlot = async (req: Request, res: Response) => {
 
 export const removeOperatorSlot = async (req: Request, res: Response) => {
   try {
-    const { doctor } = await getOperatorContext(res);
-
-    const slotId = getRouteParam(req, "slotId");
+    const context = await getOperatorContext(res);
+    const slotId = routeParam(req, "slotId");
 
     if (!slotId || !Types.ObjectId.isValid(slotId)) {
       throw new Error("RESOURCE_NOT_FOUND");
@@ -524,7 +474,7 @@ export const removeOperatorSlot = async (req: Request, res: Response) => {
 
     const slot = await Slot.findOne({
       _id: slotId,
-      doctorId: doctor._id,
+      clinicId: { $in: context.clinicIds },
     });
 
     if (!slot) {
@@ -552,18 +502,22 @@ export const removeOperatorSlot = async (req: Request, res: Response) => {
   }
 };
 
-/* -------------------------------------------------------------------------- */
-/*                               PATIENT QUEUE                                */
-/* -------------------------------------------------------------------------- */
-
 export const getOperatorQueue = async (req: Request, res: Response) => {
   try {
-    const { doctor } = await getOperatorContext(res);
+    const context = await getOperatorContext(res);
     const query = queueQuerySchema.parse(req.query);
 
-    const filter: Record<string, unknown> = {
-      doctorId: doctor._id,
+    const filter: Record<string, any> = {
+      clinicId: { $in: context.clinicIds },
     };
+
+    const clinicId = query.clinicId;
+
+    if (clinicId) {
+      const clinic = await resolveManagedClinic(context, clinicId);
+
+      filter.clinicId = clinic._id;
+    }
 
     if (query.status) {
       filter.status = query.status;
@@ -579,11 +533,11 @@ export const getOperatorQueue = async (req: Request, res: Response) => {
         });
       }
 
-      const { start, end } = getDayRange(date);
+      const range = dayRange(date);
 
       filter.appointmentDate = {
-        $gte: start,
-        $lt: end,
+        $gte: range.start,
+        $lt: range.end,
       };
     }
 
@@ -593,39 +547,31 @@ export const getOperatorQueue = async (req: Request, res: Response) => {
       Appointment.find(filter)
         .populate("patientId", "name email phoneNumber avatarUrl")
         .populate("clinicId", "name address")
+        .populate("doctorId", "professionalTitle")
         .populate("slotId", "date startTime endTime")
-        .sort({
-          appointmentDate: 1,
-        })
+        .sort({ appointmentDate: 1 })
         .skip(skip)
         .limit(query.limit),
 
       Appointment.countDocuments(filter),
     ]);
 
-    const appointmentIds = appointments.map((appointment) => appointment._id);
+    const ids = appointments.map((item) => item._id);
 
-    const attendanceRecords = await Attendance.find({
-      appointmentId: {
-        $in: appointmentIds,
-      },
+    const records = await Attendance.find({
+      appointmentId: { $in: ids },
     });
 
-    const attendanceMap = new Map(
-      attendanceRecords.map((record) => [
-        record.appointmentId.toString(),
-        record.attendance,
-      ])
+    const attendance = new Map(
+      records.map((item) => [item.appointmentId.toString(), item.attendance])
     );
-
-    const data = appointments.map((appointment) => ({
-      ...appointment.toObject(),
-      attendance: attendanceMap.get(appointment._id.toString()) ?? null,
-    }));
 
     return res.status(200).json({
       success: true,
-      data,
+      data: appointments.map((item) => ({
+        ...item.toObject(),
+        attendance: attendance.get(item._id.toString()) ?? null,
+      })),
       pagination: {
         page: query.page,
         limit: query.limit,
@@ -638,30 +584,46 @@ export const getOperatorQueue = async (req: Request, res: Response) => {
   }
 };
 
+async function findManagedAppointment(
+  context: OperatorContext,
+  appointmentId: string | undefined
+) {
+  if (!appointmentId || !Types.ObjectId.isValid(appointmentId)) {
+    throw new Error("RESOURCE_NOT_FOUND");
+  }
+
+  const appointment = await Appointment.findOne({
+    _id: appointmentId,
+    clinicId: { $in: context.clinicIds },
+  });
+
+  if (!appointment) {
+    throw new Error("RESOURCE_NOT_FOUND");
+  }
+
+  return appointment;
+}
+
 export const getOperatorAppointmentDetails = async (
   req: Request,
   res: Response
 ) => {
   try {
-    const { doctor } = await getOperatorContext(res);
+    const context = await getOperatorContext(res);
 
-    const appointmentId = getRouteParam(req, "appointmentId");
+    const appointment = await findManagedAppointment(
+      context,
+      routeParam(req, "appointmentId")
+    );
 
-    if (!appointmentId || !Types.ObjectId.isValid(appointmentId)) {
-      throw new Error("RESOURCE_NOT_FOUND");
-    }
+    await appointment.populate(
+      "patientId",
+      "name email phoneNumber avatarUrl bio"
+    );
 
-    const appointment = await Appointment.findOne({
-      _id: appointmentId,
-      doctorId: doctor._id,
-    })
-      .populate("patientId", "name email phoneNumber avatarUrl bio")
-      .populate("clinicId", "name address contact")
-      .populate("slotId", "date startTime endTime");
+    await appointment.populate("clinicId", "name address contact");
 
-    if (!appointment) {
-      throw new Error("RESOURCE_NOT_FOUND");
-    }
+    await appointment.populate("slotId", "date startTime endTime");
 
     const [attendance, prescriptions, notes] = await Promise.all([
       Attendance.findOne({
@@ -670,15 +632,11 @@ export const getOperatorAppointmentDetails = async (
 
       Prescription.find({
         appointmentId: appointment._id,
-      }).sort({
-        issuedAt: -1,
-      }),
+      }).sort({ issuedAt: -1 }),
 
       ConsultationNote.find({
         appointmentId: appointment._id,
-      }).sort({
-        createdAt: -1,
-      }),
+      }).sort({ createdAt: -1 }),
     ]);
 
     return res.status(200).json({
@@ -695,44 +653,30 @@ export const getOperatorAppointmentDetails = async (
   }
 };
 
-/* -------------------------------------------------------------------------- */
-/*                          ATTENDANCE & PROGRESS                             */
-/* -------------------------------------------------------------------------- */
-
 export const updateOperatorAttendance = async (req: Request, res: Response) => {
   try {
-    const { doctor } = await getOperatorContext(res);
+    const context = await getOperatorContext(res);
     const data = attendanceSchema.parse(req.body);
 
-    const appointmentId = getRouteParam(req, "appointmentId");
+    const appointment = await findManagedAppointment(
+      context,
+      routeParam(req, "appointmentId")
+    );
 
-    if (!appointmentId || !Types.ObjectId.isValid(appointmentId)) {
-      throw new Error("RESOURCE_NOT_FOUND");
-    }
-
-    const appointment = await Appointment.findOne({
-      _id: appointmentId,
-      doctorId: doctor._id,
-    });
-
-    if (!appointment) {
-      throw new Error("RESOURCE_NOT_FOUND");
-    }
-
-    const attendance = await Attendance.findOneAndUpdate(
+    const record = await Attendance.findOneAndUpdate(
       {
         appointmentId: appointment._id,
       },
       {
         $set: {
-          doctorId: doctor._id,
+          doctorId: appointment.doctorId,
           patientId: appointment.patientId,
           attendance: data.attendance,
           markedAt: new Date(),
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         upsert: true,
         runValidators: true,
         setDefaultsOnInsert: true,
@@ -742,7 +686,7 @@ export const updateOperatorAttendance = async (req: Request, res: Response) => {
     return res.status(200).json({
       success: true,
       message: "Attendance updated successfully.",
-      data: attendance,
+      data: record,
     });
   } catch (error) {
     return sendError(res, error);
@@ -754,23 +698,14 @@ export const updateOperatorAppointmentProgress = async (
   res: Response
 ) => {
   try {
-    const { doctor } = await getOperatorContext(res);
+    const context = await getOperatorContext(res);
+
     const data = updateAppointmentProgressSchema.parse(req.body);
 
-    const appointmentId = getRouteParam(req, "appointmentId");
-
-    if (!appointmentId || !Types.ObjectId.isValid(appointmentId)) {
-      throw new Error("RESOURCE_NOT_FOUND");
-    }
-
-    const appointment = await Appointment.findOne({
-      _id: appointmentId,
-      doctorId: doctor._id,
-    });
-
-    if (!appointment) {
-      throw new Error("RESOURCE_NOT_FOUND");
-    }
+    const appointment = await findManagedAppointment(
+      context,
+      routeParam(req, "appointmentId")
+    );
 
     if (["cancelled", "rejected", "no-show"].includes(appointment.status)) {
       throw new Error("INVALID_STATUS");
@@ -789,6 +724,14 @@ export const updateOperatorAppointmentProgress = async (
 
     appointment.status = data.status;
 
+    if (data.status === "in-progress") {
+      appointment.startedAt = new Date();
+    }
+
+    if (data.status === "completed") {
+      appointment.completedAt = new Date();
+    }
+
     await appointment.save();
 
     return res.status(200).json({
@@ -801,31 +744,21 @@ export const updateOperatorAppointmentProgress = async (
   }
 };
 
-/* -------------------------------------------------------------------------- */
-/*                                PRESCRIPTION                                */
-/* -------------------------------------------------------------------------- */
-
 export const createOperatorPrescription = async (
   req: Request,
   res: Response
 ) => {
   try {
-    const { doctor } = await getOperatorContext(res);
+    const context = await getOperatorContext(res);
+
     const data = createPrescriptionSchema.parse(req.body);
 
-    const appointment = await Appointment.findOne({
-      _id: req.params.appointmentId,
-      doctorId: doctor._id,
-    });
+    const appointment = await findManagedAppointment(
+      context,
+      routeParam(req, "appointmentId")
+    );
 
-    if (!appointment) {
-      throw new Error("RESOURCE_NOT_FOUND");
-    }
-
-    if (
-      appointment.status !== "in-progress" &&
-      appointment.status !== "completed"
-    ) {
+    if (!["in-progress", "completed"].includes(appointment.status)) {
       return res.status(409).json({
         success: false,
         message:
@@ -833,20 +766,23 @@ export const createOperatorPrescription = async (
       });
     }
 
+    // Fix: Omit optional properties when their value is undefined.
+    const medicines = data.medicines.map((medicine) => ({
+      name: medicine.name,
+      dosage: medicine.dosage,
+      frequency: medicine.frequency,
+      duration: medicine.duration,
+      ...(medicine.instructions !== undefined
+        ? { instructions: medicine.instructions }
+        : {}),
+    }));
+
     const prescription = await Prescription.create({
       appointmentId: appointment._id,
       patientId: appointment.patientId,
-      doctorId: doctor._id,
+      doctorId: appointment.doctorId,
       diagnosis: data.diagnosis,
-      medicines: data.medicines.map((medicine) => ({
-        name: medicine.name,
-        dosage: medicine.dosage,
-        frequency: medicine.frequency,
-        duration: medicine.duration,
-        ...(medicine.instructions !== undefined
-          ? { instructions: medicine.instructions }
-          : {}),
-      })),
+      medicines,
       advice: data.advice ?? "",
       ...(data.followUpDate ? { followUpDate: data.followUpDate } : {}),
       issuedAt: new Date(),
@@ -862,37 +798,24 @@ export const createOperatorPrescription = async (
   }
 };
 
-/* -------------------------------------------------------------------------- */
-/*                            CONSULTATION NOTES                              */
-/* -------------------------------------------------------------------------- */
-
 export const createOperatorConsultationNote = async (
   req: Request,
   res: Response
 ) => {
   try {
-    const { doctor } = await getOperatorContext(res);
+    const context = await getOperatorContext(res);
+
     const data = createConsultationNoteSchema.parse(req.body);
 
-    const appointmentId = getRouteParam(req, "appointmentId");
-
-    if (!appointmentId || !Types.ObjectId.isValid(appointmentId)) {
-      throw new Error("RESOURCE_NOT_FOUND");
-    }
-
-    const appointment = await Appointment.findOne({
-      _id: appointmentId,
-      doctorId: doctor._id,
-    });
-
-    if (!appointment) {
-      throw new Error("RESOURCE_NOT_FOUND");
-    }
+    const appointment = await findManagedAppointment(
+      context,
+      routeParam(req, "appointmentId")
+    );
 
     const note = await ConsultationNote.create({
       appointmentId: appointment._id,
       patientId: appointment.patientId,
-      doctorId: doctor._id,
+      doctorId: appointment.doctorId,
       title: data.title,
       content: data.content,
       attachments: data.attachments ?? [],
@@ -908,41 +831,28 @@ export const createOperatorConsultationNote = async (
   }
 };
 
-/* -------------------------------------------------------------------------- */
-/*                             ANALYTICS & EARNINGS                           */
-/* -------------------------------------------------------------------------- */
-
 export const getOperatorAnalytics = async (req: Request, res: Response) => {
   try {
-    const { doctor } = await getOperatorContext(res);
+    const context = await getOperatorContext(res);
 
-    let clinicId: Types.ObjectId | undefined;
+    const requestedClinicId = queryString(req, "clinicId");
 
-    const requestedClinicId = getQueryString(req, "clinicId");
+    const clinic = requestedClinicId
+      ? await resolveManagedClinic(context, requestedClinicId)
+      : null;
 
-    if (requestedClinicId) {
-      const clinic = await resolveClinic(doctor._id, requestedClinicId);
-
-      clinicId = clinic._id;
-    } else if (doctor.clinicIds.length === 1) {
-      const clinic = await resolveClinic(doctor._id);
-      clinicId = clinic._id;
-    }
-
-    const match: Record<string, unknown> = {
-      doctorId: doctor._id,
+    const match: Record<string, any> = {
+      clinicId: clinic ? clinic._id : { $in: context.clinicIds },
     };
 
-    if (clinicId) {
-      match.clinicId = clinicId;
-    }
-
     const [
-      totalAppointments,
-      completedAppointments,
-      pendingAppointments,
-      cancelledAppointments,
+      total,
+      completed,
+      pending,
+      cancelled,
       appointmentIds,
+      monthlyAppointments,
+      doctors,
     ] = await Promise.all([
       Appointment.countDocuments(match),
 
@@ -964,57 +874,19 @@ export const getOperatorAnalytics = async (req: Request, res: Response) => {
       }),
 
       Appointment.distinct("_id", match),
-    ]);
-
-    const [revenueResult, monthlyAppointments] = await Promise.all([
-      Payment.aggregate([
-        {
-          $match: {
-            appointmentId: {
-              $in: appointmentIds,
-            },
-            status: "paid",
-          },
-        },
-        {
-          $group: {
-            _id: null,
-            totalRevenueMinor: {
-              $sum: "$amountMinor",
-            },
-            totalPayments: {
-              $sum: 1,
-            },
-          },
-        },
-      ]),
 
       Appointment.aggregate([
-        {
-          $match: match,
-        },
+        { $match: match },
         {
           $group: {
             _id: {
-              year: {
-                $year: "$appointmentDate",
-              },
-              month: {
-                $month: "$appointmentDate",
-              },
+              year: { $year: "$appointmentDate" },
+              month: { $month: "$appointmentDate" },
             },
-            total: {
-              $sum: 1,
-            },
+            total: { $sum: 1 },
             completed: {
               $sum: {
-                $cond: [
-                  {
-                    $eq: ["$status", "completed"],
-                  },
-                  1,
-                  0,
-                ],
+                $cond: [{ $eq: ["$status", "completed"] }, 1, 0],
               },
             },
           },
@@ -1026,32 +898,77 @@ export const getOperatorAnalytics = async (req: Request, res: Response) => {
           },
         },
       ]),
+
+      Doctor.find({
+        clinicIds: clinic ? clinic._id : { $in: context.clinicIds },
+        verificationStatus: "approved",
+      }).select("averageRating totalReviews"),
     ]);
 
-    const revenue = revenueResult[0] ?? {
-      totalRevenueMinor: 0,
-      totalPayments: 0,
-    };
+    const revenue = await Payment.aggregate([
+      {
+        $match: {
+          status: "paid",
+          appointmentId: {
+            $in: appointmentIds,
+          },
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          totalRevenueMinor: {
+            $sum: "$amountMinor",
+          },
+          totalPayments: {
+            $sum: 1,
+          },
+        },
+      },
+    ]);
+
+    const ratings = doctors.reduce(
+      (acc, item) => ({
+        averageRating: acc.averageRating + (item.averageRating ?? 0),
+
+        totalReviews: acc.totalReviews + (item.totalReviews ?? 0),
+      }),
+      {
+        averageRating: 0,
+        totalReviews: 0,
+      }
+    );
+
+    const ratingCount = doctors.filter(
+      (item) => (item.totalReviews ?? 0) > 0
+    ).length;
 
     return res.status(200).json({
       success: true,
       data: {
         appointments: {
-          total: totalAppointments,
-          completed: completedAppointments,
-          pending: pendingAppointments,
-          cancelled: cancelledAppointments,
+          total,
+          completed,
+          pending,
+          cancelled,
         },
+
         earnings: {
-          totalRevenueMinor: revenue.totalRevenueMinor,
-          totalRevenue: revenue.totalRevenueMinor / 100,
+          totalRevenueMinor: revenue[0]?.totalRevenueMinor ?? 0,
+
+          totalRevenue: (revenue[0]?.totalRevenueMinor ?? 0) / 100,
+
           currency: "BDT",
-          totalPayments: revenue.totalPayments,
+
+          totalPayments: revenue[0]?.totalPayments ?? 0,
         },
+
         feedback: {
-          averageRating: doctor.averageRating ?? 0,
-          totalReviews: doctor.totalReviews ?? 0,
+          averageRating: ratingCount ? ratings.averageRating / ratingCount : 0,
+
+          totalReviews: ratings.totalReviews,
         },
+
         monthlyAppointments,
       },
     });

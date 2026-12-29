@@ -58,10 +58,6 @@ const sendBadRequest = (
 
 export const getAllDoctors: RequestHandler = async (req, res, next) => {
   try {
-    // ============================================
-    // PAGINATION
-    // ============================================
-
     const requestedPage = parseNumericQuery(req.query.page);
     const requestedLimit = parseNumericQuery(req.query.limit);
 
@@ -85,15 +81,9 @@ export const getAllDoctors: RequestHandler = async (req, res, next) => {
     const limit = Math.min(requestedLimit ?? 12, 24);
     const skip = (page - 1) * limit;
 
-    // ============================================
-    // SEARCH AND FILTER PARAMETERS
-    // ============================================
-
     const search = getQueryString(req.query.search).slice(0, 100);
-
     const department = getQueryString(req.query.department);
 
-    // Support both location and city for backward compatibility.
     const location = (
       getQueryString(req.query.location) || getQueryString(req.query.city)
     ).slice(0, 100);
@@ -134,10 +124,6 @@ export const getAllDoctors: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    // ============================================
-    // SORTING
-    // ============================================
-
     const sort = getQueryString(req.query.sort) || "rating";
 
     const sortOptions: Record<string, DoctorSort> = {
@@ -171,13 +157,8 @@ export const getAllDoctors: RequestHandler = async (req, res, next) => {
 
     const sortOption = sortOptions[sort];
 
-    // ============================================
-    // COMPOUND DOCTOR FILTER
-    // ============================================
-
     const filter: Record<string, unknown> = {
       verificationStatus: DOCTOR_VERIFICATION_STATUS.APPROVED,
-      isAcceptingPatients: true,
       "consultationFees.online": {
         $gte: minFee ?? 0,
         $lte: maxFee ?? Number.MAX_SAFE_INTEGER,
@@ -187,10 +168,6 @@ export const getAllDoctors: RequestHandler = async (req, res, next) => {
       },
     };
 
-    // ============================================
-    // DEPARTMENT FILTER
-    // ============================================
-
     if (department) {
       if (!Types.ObjectId.isValid(department)) {
         sendBadRequest(res, "Invalid department filter.");
@@ -199,10 +176,6 @@ export const getAllDoctors: RequestHandler = async (req, res, next) => {
 
       filter.departmentIds = new Types.ObjectId(department);
     }
-
-    // ============================================
-    // LOCATION FILTER
-    // ============================================
 
     if (location) {
       const locationRegex = new RegExp(escapeRegex(location), "i");
@@ -245,10 +218,6 @@ export const getAllDoctors: RequestHandler = async (req, res, next) => {
         $in: clinicIds,
       };
     }
-
-    // ============================================
-    // TEXT SEARCH
-    // ============================================
 
     if (search) {
       const searchRegex = new RegExp(escapeRegex(search), "i");
@@ -307,10 +276,6 @@ export const getAllDoctors: RequestHandler = async (req, res, next) => {
       filter.$or = searchConditions;
     }
 
-    // ============================================
-    // DATABASE QUERY + PAGINATION
-    // ============================================
-
     const [doctors, total] = await Promise.all([
       Doctor.find(filter)
         .populate({
@@ -333,10 +298,6 @@ export const getAllDoctors: RequestHandler = async (req, res, next) => {
 
       Doctor.countDocuments(filter).exec(),
     ]);
-
-    // ============================================
-    // BETTER AUTH USER INFORMATION
-    // ============================================
 
     const authUserIds = doctors
       .map((doctor) => {
@@ -369,10 +330,6 @@ export const getAllDoctors: RequestHandler = async (req, res, next) => {
 
     const authUserMap = new Map(authUsers.map((user) => [user._id, user]));
 
-    // ============================================
-    // RESPONSE TRANSFORMATION
-    // ============================================
-
     const data = doctors.map((doctor) => {
       const profile = doctor.userId as unknown as {
         authUserId?: string;
@@ -396,14 +353,11 @@ export const getAllDoctors: RequestHandler = async (req, res, next) => {
         languages: doctor.languages,
         averageRating: doctor.averageRating,
         totalReviews: doctor.totalReviews,
+        isAcceptingPatients: doctor.isAcceptingPatients,
         departments: doctor.departmentIds,
         clinics: doctor.clinicIds,
       };
     });
-
-    // ============================================
-    // FINAL RESPONSE
-    // ============================================
 
     res.status(200).json({
       success: true,
@@ -425,6 +379,89 @@ export const getAllDoctors: RequestHandler = async (req, res, next) => {
         totalPages: Math.ceil(total / limit),
         hasNextPage: page * limit < total,
         hasPreviousPage: page > 1,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ============================================
+// GET PUBLIC DOCTOR PROFILE
+// GET /api/v1/doctors/:doctorId
+// ============================================
+
+export const getPublicDoctorById: RequestHandler = async (req, res, next) => {
+  try {
+    const doctorIdParam = req.params.doctorId;
+    const doctorId = Array.isArray(doctorIdParam)
+      ? doctorIdParam[0]
+      : doctorIdParam;
+
+    if (typeof doctorId !== "string" || !Types.ObjectId.isValid(doctorId)) {
+      res.status(400).json({ success: false, message: "Invalid doctor ID." });
+      return;
+    }
+
+    const doctor = await Doctor.findOne({
+      _id: new Types.ObjectId(doctorId),
+      verificationStatus: DOCTOR_VERIFICATION_STATUS.APPROVED,
+    })
+      .populate({ path: "userId", select: "authUserId avatarUrl bio" })
+      .populate({
+        path: "departmentIds",
+        select: "name slug icon image",
+        match: { isActive: true },
+      })
+      .populate({ path: "clinicIds", select: "name slug address contact" })
+      .lean()
+      .exec();
+
+    if (!doctor) {
+      res.status(404).json({
+        success: false,
+        message: "Doctor profile not found.",
+      });
+      return;
+    }
+
+    const profile = doctor.userId as unknown as {
+      authUserId?: string;
+      avatarUrl?: string;
+      bio?: string;
+    } | null;
+
+    const database = getDatabase();
+
+    const authUser = profile?.authUserId
+      ? await database
+          .collection<BetterAuthUser>("user")
+          .findOne(
+            { _id: profile.authUserId },
+            { projection: { _id: 1, name: 1, image: 1 } }
+          )
+      : null;
+
+    res.status(200).json({
+      success: true,
+      message: "Doctor profile retrieved successfully.",
+      data: {
+        id: String(doctor._id),
+        name: authUser?.name || "Medical Specialist",
+        avatarUrl: authUser?.image || profile?.avatarUrl || null,
+        bio: profile?.bio || "",
+        professionalTitle: doctor.professionalTitle,
+        qualifications: doctor.qualifications || [],
+        experienceYears: doctor.experienceYears,
+        consultationFees: doctor.consultationFees,
+        consultationModes: doctor.consultationModes || [],
+        languages: doctor.languages || [],
+        averageRating: doctor.averageRating || 0,
+        totalReviews: doctor.totalReviews || 0,
+        isAcceptingPatients: doctor.isAcceptingPatients,
+        isSpecialistVerified: doctor.isSpecialistVerified,
+        departments: doctor.departmentIds || [],
+        clinics: doctor.clinicIds || [],
       },
     });
   } catch (error) {

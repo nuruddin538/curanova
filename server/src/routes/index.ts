@@ -14,6 +14,7 @@ import publicDoctorRoutes from "../modules/doctors/public-doctor.routes.js";
 import publicDepartmentRoutes from "../modules/departments/department.public.routes.js";
 import aiRoutes from "../modules/ai/ai.routes.js";
 import supportRoutes from "../modules/support/support.routes.js";
+import doctorApplicationClinicRoutes from "../modules/doctors/doctor-application-clinic.routes.js";
 import contactRoutes from "./contact.routes.js";
 import patientDashboardRoutes from "./patient-dashboard.routes.js";
 import operatorDashboardRoutes from "./operator-dashboard.routes.js";
@@ -30,7 +31,8 @@ import adminSettingRoutes from "./admin-setting.routes.js";
 import publicSettingRoutes from "./public-setting.routes.js";
 import appointmentRoutes from "../modules/appointments/appointment.route.js";
 import paymentRoutes from "../modules/payments/payment.routes.js";
-
+import doctorDashboardRoutes from "./doctor-dashboard.routes.js";
+import adminClinicRoutes from "./admin-clinic.routes.js";
 const router = Router();
 
 // ============================================
@@ -55,7 +57,19 @@ router.use("/public/settings", publicSettingRoutes);
 // ============================================
 
 router.use("/doctor-applications", doctorApplicationRoutes);
+router.use("/application-clinics", doctorApplicationClinicRoutes);
 
+// ============================================
+// User Profile
+// ============================================
+
+router.use("/user-profile", authenticate, userProfileRoutes);
+
+// ============================================
+// Doctor Dashboard
+// ============================================
+
+router.use("/doctor-dashboard", doctorDashboardRoutes);
 // ============================================
 // User Profile
 // ============================================
@@ -115,6 +129,7 @@ router.use("/admin/doctors", adminDoctorRoutes);
 router.use("/admin", adminOverviewRoutes);
 router.use("/admin/users", adminUserRoutes);
 router.use("/admin/departments", adminDepartmentRoutes);
+router.use("/admin/clinics", adminClinicRoutes);
 router.use("/admin/appointments", adminAppointmentRoutes);
 router.use("/admin/payments", adminPaymentRoutes);
 router.use("/admin/support-tickets", adminSupportTicketRoutes);

@@ -6,6 +6,8 @@ const timeSchema = z
 
 export const createOperatorSlotSchema = z
   .object({
+    clinicId: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid clinic ID."),
+    doctorId: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid doctor ID."),
     date: z.coerce.date(),
     startTime: timeSchema,
     endTime: timeSchema,
@@ -45,6 +47,10 @@ export const updateOperatorSlotSchema = z
   );
 
 export const queueQuerySchema = z.object({
+  clinicId: z
+    .string()
+    .regex(/^[0-9a-fA-F]{24}$/, "Invalid clinic ID.")
+    .optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(10),
   date: z.string().optional(),

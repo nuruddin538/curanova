@@ -36,7 +36,7 @@ export const getOrCreateUserProfile = async (identity: AuthIdentity) => {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         upsert: true,
         setDefaultsOnInsert: true,
       }

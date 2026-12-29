@@ -39,7 +39,6 @@ export const getFeaturedDoctors: RequestHandler = async (req, res, next) => {
 
     const doctors = await Doctor.find({
       verificationStatus: DOCTOR_VERIFICATION_STATUS.APPROVED,
-      isAcceptingPatients: true,
     })
       .populate({
         path: "userId",
@@ -126,6 +125,8 @@ export const getFeaturedDoctors: RequestHandler = async (req, res, next) => {
         averageRating: doctor.averageRating,
 
         totalReviews: doctor.totalReviews,
+
+        isAcceptingPatients: doctor.isAcceptingPatients,
 
         departments: doctor.departmentIds,
       };

@@ -288,6 +288,95 @@ export const updateSpecialistVerification: RequestHandler = async (
   }
 };
 
+export const updateDoctorBookingStatus: RequestHandler = async (req, res) => {
+  try {
+    const admin = await getAdmin(res);
+
+    if (!admin) {
+      res.status(403).json({
+        success: false,
+        message: "Admin access is required.",
+      });
+      return;
+    }
+
+    const { doctorId } = req.params;
+    const { isAcceptingPatients } = req.body as {
+      isAcceptingPatients?: boolean;
+    };
+
+    if (!mongoose.isValidObjectId(doctorId)) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid doctor ID.",
+      });
+      return;
+    }
+
+    if (typeof isAcceptingPatients !== "boolean") {
+      res.status(400).json({
+        success: false,
+        message: "isAcceptingPatients must be a boolean.",
+      });
+      return;
+    }
+
+    const doctor = await Doctor.findById(doctorId).select(
+      "userId verificationStatus isAcceptingPatients"
+    );
+
+    if (!doctor) {
+      res.status(404).json({
+        success: false,
+        message: "Doctor not found.",
+      });
+      return;
+    }
+
+    if (isAcceptingPatients) {
+      if (doctor.verificationStatus !== "approved") {
+        res.status(409).json({
+          success: false,
+          message: "Only approved doctors can accept bookings.",
+        });
+        return;
+      }
+
+      const user = await User.findById(doctor.userId).select("status");
+
+      if (!user || user.status !== "active") {
+        res.status(409).json({
+          success: false,
+          message:
+            "The doctor account must be active before bookings can be enabled.",
+        });
+        return;
+      }
+    }
+
+    doctor.isAcceptingPatients = isAcceptingPatients;
+    await doctor.save();
+
+    res.status(200).json({
+      success: true,
+      message: isAcceptingPatients
+        ? "Doctor is now accepting bookings."
+        : "Doctor is no longer accepting bookings.",
+      data: {
+        doctorId: doctor._id,
+        isAcceptingPatients: doctor.isAcceptingPatients,
+      },
+    });
+  } catch (error) {
+    console.error("Admin update doctor booking status error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to update doctor booking status.",
+    });
+  }
+};
+
 export const updateDoctorAccountStatus: RequestHandler = async (req, res) => {
   try {
     const admin = await getAdmin(res);

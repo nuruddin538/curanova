@@ -7,6 +7,7 @@ import {
   getAdminDoctorDetails,
   updateSpecialistVerification,
   updateDoctorAccountStatus,
+  updateDoctorBookingStatus,
 } from "../controllers/admin-doctor.controller.js";
 
 const router = Router();
@@ -22,5 +23,6 @@ router.patch(
 );
 
 router.patch("/:doctorId/account-status", updateDoctorAccountStatus);
+router.patch("/:doctorId/booking-status", updateDoctorBookingStatus);
 
 export default router;
