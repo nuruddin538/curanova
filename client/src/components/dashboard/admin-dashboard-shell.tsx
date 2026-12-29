@@ -53,6 +53,16 @@ const navigationGroups = [
         href: "/dashboard/admin/doctor-management",
       },
       {
+        label: "Operator Applications",
+        icon: ClipboardList,
+        href: "/dashboard/admin/operator-applications",
+      },
+      {
+        label: "Operator Management",
+        icon: UserRoundCog,
+        href: "/dashboard/admin/operator-management",
+      },
+      {
         label: "Patients & Users",
         icon: Users,
         href: "/dashboard/admin/users",
@@ -108,6 +118,8 @@ const pageTitles: Record<string, string> = {
   "/dashboard/admin": "Dashboard Overview",
   "/dashboard/admin/doctors": "Doctor Applications",
   "/dashboard/admin/doctor-management": "Doctor Management",
+  "/dashboard/admin/operator-applications": "Operator Applications",
+  "/dashboard/admin/operator-management": "Operator Management",
   "/dashboard/admin/users": "Patients & Users",
   "/dashboard/admin/departments": "Department Management",
   "/dashboard/admin/appointments": "Appointment Management",

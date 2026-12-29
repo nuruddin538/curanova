@@ -189,6 +189,21 @@ function ApplicationDetails({
                     label="Professional title"
                     value={application.professionalTitle}
                   />
+                  {application.profileImageUrl && (
+                    <div className="flex flex-col gap-1 border-b border-slate-100 py-3 sm:flex-row sm:items-start sm:justify-between">
+                      <span className="text-sm text-slate-500">
+                        Profile image
+                      </span>
+                      <a
+                        href={application.profileImageUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="break-all text-sm font-semibold text-teal-700 underline sm:max-w-[65%] sm:text-right"
+                      >
+                        View submitted image
+                      </a>
+                    </div>
+                  )}
                   <DetailRow
                     label="Medical license"
                     value={application.licenseNumber}

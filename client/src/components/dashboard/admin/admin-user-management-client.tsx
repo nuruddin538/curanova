@@ -144,7 +144,11 @@ function UserAvatar({
   );
 }
 
-export default function AdminUserManagementClient() {
+export default function AdminUserManagementClient({
+  initialRole = "all",
+}: {
+  initialRole?: string;
+}) {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -152,7 +156,7 @@ export default function AdminUserManagementClient() {
 
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState("all");
+  const [roleFilter, setRoleFilter] = useState(initialRole);
   const [statusFilter, setStatusFilter] = useState("all");
 
   const [loading, setLoading] = useState(true);
@@ -310,11 +314,15 @@ export default function AdminUserManagementClient() {
           <div className="flex items-center gap-2">
             <Users className="h-6 w-6 text-teal-600" />
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              User Management
+              {initialRole === "operator"
+                ? "Operator Management"
+                : "User Management"}
             </h1>
           </div>
           <p className="mt-1 text-sm text-slate-500">
-            Manage CuraNova accounts, roles, and account access.
+            {initialRole === "operator"
+              ? "Manage approved operator accounts and their access to CuraNova."
+              : "Manage CuraNova accounts, roles, and account access."}
           </p>
         </div>
 
@@ -335,7 +343,9 @@ export default function AdminUserManagementClient() {
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-slate-500">Total Users</p>
+              <p className="text-sm font-medium text-slate-500">
+                {initialRole === "operator" ? "Total Operators" : "Total Users"}
+              </p>
               <p className="mt-2 text-3xl font-bold text-slate-900">
                 {loading ? "—" : totalUsers.toLocaleString()}
               </p>
@@ -350,7 +360,9 @@ export default function AdminUserManagementClient() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-slate-500">
-                Users on This Page
+                {initialRole === "operator"
+                  ? "Operators on This Page"
+                  : "Users on This Page"}
               </p>
               <p className="mt-2 text-3xl font-bold text-slate-900">
                 {loading ? "—" : users.length}
@@ -378,6 +390,7 @@ export default function AdminUserManagementClient() {
 
           <select
             value={roleFilter}
+            disabled={initialRole !== "all"}
             onChange={(event) => {
               setPage(1);
               setRoleFilter(event.target.value);

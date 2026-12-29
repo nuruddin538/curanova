@@ -53,22 +53,45 @@ interface ApiResponse<T> {
   data: T;
 }
 
+const HOME_CACHE_TTL_MS = 20_000;
+const homeCache = new Map<string, { expiresAt: number; data: unknown }>();
+const homeRequests = new Map<string, Promise<unknown>>();
+
 async function request<T>(endpoint: string): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-    },
-    cache: "no-store",
-  });
+  const cached = homeCache.get(endpoint);
+  if (cached && cached.expiresAt > Date.now()) return cached.data as T;
 
-  const result = (await response.json()) as ApiResponse<T>;
+  const pending = homeRequests.get(endpoint);
+  if (pending) return pending as Promise<T>;
 
-  if (!response.ok || !result.success) {
-    throw new Error(result.message || "Unable to load home page data.");
+  const requestPromise = (async () => {
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    });
+
+    const result = (await response
+      .json()
+      .catch(() => null)) as ApiResponse<T> | null;
+
+    if (!response.ok || !result?.success) {
+      throw new Error(result?.message || "Unable to load home page data.");
+    }
+
+    homeCache.set(endpoint, {
+      data: result.data,
+      expiresAt: Date.now() + HOME_CACHE_TTL_MS,
+    });
+    return result.data;
+  })();
+
+  homeRequests.set(endpoint, requestPromise);
+  try {
+    return await requestPromise;
+  } finally {
+    homeRequests.delete(endpoint);
   }
-
-  return result.data;
 }
 
 export const homeApi = {

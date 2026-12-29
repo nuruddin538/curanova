@@ -128,3 +128,54 @@
     @apply font-sans;
   }
 }
+
+/* CuraNova theme support for existing components that use light-only utilities. */
+html {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+  background: #071b19;
+}
+
+.dark body {
+  background-color: #071b19;
+  color: #e5f2ef;
+}
+
+.dark .bg-white,
+.dark .bg-white\/95,
+.dark .bg-white\/90 {
+  background-color: #102522 !important;
+}
+
+.dark .bg-slate-50,
+.dark .bg-slate-100 {
+  background-color: #142b28 !important;
+}
+
+.dark .text-slate-950,
+.dark .text-slate-900,
+.dark .text-slate-800,
+.dark .text-slate-700 {
+  color: #e5f2ef !important;
+}
+
+.dark .text-slate-600,
+.dark .text-slate-500,
+.dark .text-slate-400 {
+  color: #a8c0ba !important;
+}
+
+.dark .border-slate-100,
+.dark .border-slate-200,
+.dark .border-slate-200\/80,
+.dark .border-slate-300 {
+  border-color: #29443e !important;
+}
+
+.dark .hover\:bg-slate-50:hover,
+.dark .hover\:bg-slate-100:hover {
+  background-color: #1b3933 !important;
+}

@@ -31,6 +31,7 @@ export interface AdminDoctorApplication {
   status: ApplicationStatus;
 
   professionalTitle?: string;
+  profileImageUrl?: string;
   qualifications?: ApplicationQualification[];
   licenseNumber?: string;
   licenseCountry?: string;

@@ -29,7 +29,8 @@ type ConsultationMode = "online" | "in-person";
 
 interface Slot {
   _id: string;
-  doctorId: string;
+  // Public slots populate doctorId with a Doctor object; unpopulated responses may be a string.
+  doctorId: string | { _id: string };
   clinicId?: string;
   date: string;
   startTime: string;
@@ -78,6 +79,9 @@ const today = () => {
 
 const formatMoney = (amount: number) =>
   new Intl.NumberFormat("en-BD").format(amount);
+
+const getSlotDoctorId = (doctorId: Slot["doctorId"]): string =>
+  typeof doctorId === "string" ? doctorId : doctorId?._id ?? "";
 
 const formatDate = (value: string) => {
   if (!value) return "Not selected";
@@ -220,7 +224,7 @@ export default function BookingClient() {
           (slot) =>
             slot.status === "available" &&
             slot.isActive &&
-            slot.doctorId === doctorId &&
+            getSlotDoctorId(slot.doctorId) === doctorId &&
             slot.consultationMode === mode
         );
 

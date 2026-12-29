@@ -102,6 +102,7 @@ export default function PatientApplicationsClient() {
   const [clinicSearch, setClinicSearch] = useState("");
   const [clinicId, setClinicId] = useState("");
   const [professionalTitle, setProfessionalTitle] = useState("");
+  const [profileImageUrl, setProfileImageUrl] = useState("");
   const [qualifications, setQualifications] = useState<QualificationEntry[]>([
     { degree: "", institution: "", passingYear: "" },
   ]);
@@ -278,6 +279,9 @@ export default function PatientApplicationsClient() {
       payload = {
         requestedRole: "doctor",
         professionalTitle: professionalTitle.trim(),
+        ...(profileImageUrl.trim()
+          ? { profileImageUrl: profileImageUrl.trim() }
+          : {}),
         qualifications: validQualifications.map((item) => ({
           degree: item.degree.trim(),
           institution: item.institution.trim(),
@@ -491,6 +495,20 @@ export default function PatientApplicationsClient() {
                     required
                     maxLength={120}
                   />
+                </Field>
+                <Field label="Doctor profile image URL (optional)">
+                  <input
+                    className={inputClass}
+                    type="url"
+                    value={profileImageUrl}
+                    onChange={(e) => setProfileImageUrl(e.target.value)}
+                    placeholder="https://example.com/doctor-photo.jpg"
+                    maxLength={2048}
+                  />
+                  <p className="mt-1 text-xs text-slate-500">
+                    This image will appear on the public doctor profile after
+                    Admin approves the application.
+                  </p>
                 </Field>
                 <div>
                   <div className="mb-2 flex items-center justify-between">

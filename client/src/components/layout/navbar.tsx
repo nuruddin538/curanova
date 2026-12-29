@@ -18,6 +18,7 @@ import { toast } from "sonner";
 
 import { signOut, useSession } from "@/lib/auth.client";
 import { useAuth } from "@/providers/auth-provider";
+import ThemeToggle from "@/components/layout/theme-toggle";
 
 const navigation = [
   { label: "Home", href: "/" },
@@ -269,6 +270,7 @@ export default function Navbar() {
 
         {/* Desktop Authentication */}
         <div className="hidden shrink-0 items-center gap-3 md:flex">
+          <ThemeToggle />
           {isLoading ? (
             <div className="h-10 w-28 animate-pulse rounded-lg bg-slate-100" />
           ) : isAuthenticated && sessionUser && authUser ? (
@@ -335,6 +337,11 @@ export default function Navbar() {
               </Link>
             </>
           )}
+        </div>
+
+        {/* Theme Toggle on mobile, beside the menu/profile controls */}
+        <div className="md:hidden">
+          <ThemeToggle />
         </div>
 
         {/* Mobile Menu Toggle */}
