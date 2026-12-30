@@ -10,6 +10,10 @@ const envSchema = z.object({
 
   CLIENT_URL: z.string().url(),
 
+  // Optional comma-separated list of additional browser origins allowed by CORS.
+  // Example: https://curanova-client.vercel.app,https://www.curanova.com
+  CORS_ORIGINS: z.string().optional(),
+
   MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
 
   DB_NAME: z.string().min(1, "DB_NAME is required"),

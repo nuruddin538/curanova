@@ -4,7 +4,7 @@ import express, {
   type Response,
 } from "express";
 
-import cors from "cors";
+import cors, { type CorsOptions } from "cors";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 
@@ -14,23 +14,79 @@ import { env } from "./config/env.js";
 const app = express();
 
 // ============================================
+// CORS CONFIGURATION
+// ============================================
+
+const normalizeOrigin = (value: string): string | null => {
+  try {
+    return new URL(value.trim()).origin;
+  } catch {
+    return null;
+  }
+};
+
+const configuredOrigins = [
+  env.CLIENT_URL,
+  ...(env.CORS_ORIGINS ?? "").split(","),
+  // The production frontend shown in the CuraNova deployment.
+  "https://curanova-client.vercel.app",
+  "https://curanova.com",
+  "https://www.curanova.com",
+  // Local development origins.
+  "http://localhost:3000",
+  "http://127.0.0.1:3000",
+];
+
+const allowedOrigins = new Set(
+  configuredOrigins
+    .map(normalizeOrigin)
+    .filter((origin): origin is string => Boolean(origin))
+);
+
+const corsOptions: CorsOptions = {
+  origin: (origin, callback) => {
+    // Requests without an Origin header are server-to-server/CLI requests.
+    if (!origin) {
+      callback(null, true);
+      return;
+    }
+
+    const normalizedOrigin = normalizeOrigin(origin);
+    const isAllowedVercelPreview =
+      /^https:\/\/curanova-client(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(origin);
+
+    if (
+      normalizedOrigin &&
+      (allowedOrigins.has(normalizedOrigin) || isAllowedVercelPreview)
+    ) {
+      callback(null, true);
+      return;
+    }
+
+    // Do not throw here: a rejected origin should receive no CORS permission.
+    callback(null, false);
+  },
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: [
+    "Content-Type",
+    "Authorization",
+    "Accept",
+    "X-Requested-With",
+  ],
+  optionsSuccessStatus: 204,
+  maxAge: 86400,
+};
+
+// CORS must run before other middleware and API routes so preflight and
+// error responses also carry the appropriate Access-Control-Allow-Origin.
+app.use(cors(corsOptions));
+
+// ============================================
 // SECURITY MIDDLEWARE
 // ============================================
 
 app.use(helmet());
-
-// ============================================
-// CORS CONFIGURATION
-// ============================================
-
-app.use(
-  cors({
-    origin: env.CLIENT_URL,
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-  })
-);
 
 // ============================================
 // BODY PARSER
@@ -44,9 +100,6 @@ app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 // ============================================
 
 const apiLimiter = rateLimit({
-  // CuraNova's frontend makes several API calls during page and dashboard
-  // initialization. 100 requests per 15 minutes was too restrictive for
-  // normal authenticated use, especially during local development.
   windowMs: 15 * 60 * 1000,
   limit: 1000,
   standardHeaders: "draft-8",
