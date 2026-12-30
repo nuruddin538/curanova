@@ -188,10 +188,9 @@ export const sendAIMessage: RequestHandler = async (req, res, next) => {
       parts: [{ text: message.content }],
     }));
 
-    // Gemini may temporarily return 503 (model overloaded) or 429 (rate limit).
-    // Retry transient provider errors with a short exponential backoff.
+    // Gemini can return 503 when a model is temporarily overloaded.
+    // Try the primary model first, then a lighter fallback model.
     const generationConfig = {
-      model: "gemini-3.8-flash",
       contents,
       config: {
         systemInstruction: buildSystemInstruction(departmentNames),
@@ -205,26 +204,49 @@ export const sendAIMessage: RequestHandler = async (req, res, next) => {
       null;
     let providerError: unknown;
     const retryableStatuses = new Set([429, 500, 502, 503, 504]);
+    const modelCandidates = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
 
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      try {
-        response = await ai.models.generateContent(generationConfig);
-        providerError = undefined;
-        break;
-      } catch (error) {
-        providerError = error;
-        const status = Number(
-          error && typeof error === "object" && "status" in error
-            ? (error as { status?: unknown }).status
-            : 0
-        );
-
-        if (!retryableStatuses.has(status) || attempt === 2) {
+    for (const model of modelCandidates) {
+      // Two attempts per model: one initial request and one short retry.
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          response = await ai.models.generateContent({
+            ...generationConfig,
+            model,
+          });
+          providerError = undefined;
           break;
-        }
+        } catch (error) {
+          providerError = error;
+          const status = Number(
+            error && typeof error === "object" && "status" in error
+              ? (error as { status?: unknown }).status
+              : 0
+          );
 
-        await new Promise((resolve) => setTimeout(resolve, 800 * 2 ** attempt));
+          if (!retryableStatuses.has(status)) {
+            break;
+          }
+
+          if (attempt === 0) {
+            await new Promise((resolve) => setTimeout(resolve, 900));
+          }
+        }
       }
+
+      if (response) break;
+
+      const lastStatus = Number(
+        providerError &&
+          typeof providerError === "object" &&
+          "status" in providerError
+          ? (providerError as { status?: unknown }).status
+          : 0
+      );
+
+      // Do not waste time trying another model for auth, validation or other
+      // non-transient provider errors.
+      if (!retryableStatuses.has(lastStatus)) break;
     }
 
     if (!response) {
