@@ -1,3 +1,188 @@
+# CuraNova – Frontend
+
+A modern, responsive healthcare management platform built with Next.js and React. CuraNova provides an intuitive interface for patients, doctors, clinic operators, and administrators.
+
+## 🌐 Live Demo
+
+🔗 [Frontend Live Site](https://curanova-client.vercel.app)
+🔗 [Backend Live Site](https://curanova-server.vercel.app)
+
+## 📂 Github Repository
+
+🔗[Frontend Github Repository](https://github.com/nuruddin538/curanova)
+🔗[Backend Github Repository](https://github.com/nuruddin538/curanova)
+
+<!-- Add your project screenshot here -->
+
+## ![DevStack Preview](https://i.ibb.co.com/9m1rL7cN/curanova.png)
+
+## Overview
+
+The CuraNova frontend delivers a unified healthcare experience with role-based dashboards, specialist discovery, appointment management, AI assistance, and administrative functionality.
+
+## Technology Stack
+
+- Next.js
+- React
+- TypeScript
+- Tailwind CSS
+- Better Auth
+- Zod
+- Lucide Icons
+- Sonner
+- Recharts
+
+## Main Features
+
+### Public Website
+
+- Modern animated hero section
+- Specialist search and discovery
+- Healthcare department browsing
+- Featured specialist section
+- Responsive navigation
+- Light and dark theme support
+
+### Patient Dashboard
+
+- Patient overview
+- Appointment management
+- Saved Specialists / Wishlist
+- AI healthcare assistant
+- Payment history
+- Support ticket access
+
+### Doctor Dashboard
+
+- Doctor overview
+- Appointment management
+- Patient consultation workflows
+- Prescription and consultation management
+
+### Operator Dashboard
+
+- Clinic management
+- Appointment queue
+- Doctor and schedule management
+- Clinic analytics
+
+### Admin Dashboard
+
+- User management
+- Doctor management and verification
+- Operator management
+- Department management
+- Appointment management
+- Payment management
+- Support tickets
+- Audit logs
+- Platform settings
+
+## Project Structure
+
+```text
+client/
+├── public/
+├── src/
+│   ├── app/
+│   │   ├── dashboard/
+│   │   │   ├── admin/
+│   │   │   ├── doctor/
+│   │   │   ├── operator/
+│   │   │   └── patient/
+│   │   ├── (public routes)/
+│   │   └── ...
+│   ├── components/
+│   ├── hooks/
+│   ├── lib/
+│   ├── types/
+│   └── ...
+├── package.json
+├── next.config.ts
+└── tsconfig.json
+```
+
+## Installation
+
+Clone the repository:
+
+```bash
+git clone YOUR_REPOSITORY_URL
+```
+
+Navigate to the frontend directory:
+
+```bash
+cd client
+```
+
+Install dependencies:
+
+```bash
+npm install
+```
+
+## Environment Variables
+
+Create a `.env.local` file in the client directory.
+
+Configure the required frontend environment variables according to your deployment setup.
+
+Example:
+
+```env
+NEXT_PUBLIC_API_URL=http://localhost:5000
+```
+
+Use your deployed backend URL in production.
+
+## Run Development Server
+
+```bash
+npm run dev
+```
+
+Open:
+
+```text
+http://localhost:3000
+```
+
+## Production Build
+
+```bash
+npm run build
+```
+
+Start the production server:
+
+```bash
+npm run start
+```
+
+## Backend Integration
+
+The frontend communicates with the CuraNova Express.js backend through REST API endpoints.
+
+Ensure that:
+
+- The backend server is running.
+- The API base URL is correctly configured.
+- Authentication cookies and credentials are configured correctly.
+- The backend CORS settings allow the frontend origin.
+
+## Deployment
+
+The frontend can be deployed using Vercel or another compatible Next.js hosting provider.
+
+Configure the production environment variables before deployment.
+
+## Project
+
+**CuraNova – Modern Healthcare Management Platform**
+
+Developed with Next.js, React, TypeScript, and modern web technologies.
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
