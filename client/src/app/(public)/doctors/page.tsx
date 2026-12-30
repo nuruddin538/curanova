@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import SaveSpecialistButton from "@/components/doctors/save-specialist-button";
 import {
   Search,
   SlidersHorizontal,
@@ -425,6 +426,9 @@ export default function DoctorsPage() {
                       key={doctor.id}
                       className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
                     >
+                      <div className="mb-3 flex justify-end">
+                        <SaveSpecialistButton doctorId={doctor.id} />
+                      </div>
                       <div className="flex gap-4">
                         <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-emerald-50">
                           {doctor.avatarUrl ? (

@@ -10,6 +10,7 @@ import {
   HeartPulse,
   Sparkles,
   BriefcaseBusiness,
+  Heart,
 } from "lucide-react";
 
 const navigation = [
@@ -22,6 +23,11 @@ const navigation = [
     label: "Appointments",
     href: "/dashboard/patient/appointments",
     icon: CalendarDays,
+  },
+  {
+    label: "Saved Specialists",
+    href: "/dashboard/patient/saved-specialists",
+    icon: Heart,
   },
   {
     label: "AI Assistant",
@@ -67,6 +73,7 @@ export default function PatientDashboardLayout({
           >
             {navigation.map((item) => {
               const Icon = item.icon;
+
               const isActive =
                 item.href === "/dashboard/patient"
                   ? pathname === item.href
