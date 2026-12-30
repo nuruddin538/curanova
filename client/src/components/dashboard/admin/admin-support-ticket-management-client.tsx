@@ -552,6 +552,11 @@ export default function AdminSupportTicketManagementClient() {
                         <p className="mt-1 text-xs text-slate-500">
                           {ticket.email}
                         </p>
+                        <p className="mt-1 text-[11px] font-semibold capitalize text-teal-700">
+                          {ticket.userRole
+                            ? `${ticket.userRole} · dashboard`
+                            : "Public contact form"}
+                        </p>
                       </td>
 
                       <td className="px-5 py-4">
@@ -588,6 +593,11 @@ export default function AdminSupportTicketManagementClient() {
                       </p>
                       <p className="mt-1 text-xs text-slate-500">
                         {ticket.name} · {ticket.email}
+                      </p>
+                      <p className="mt-1 text-[11px] font-semibold capitalize text-teal-700">
+                        {ticket.userRole
+                          ? `${ticket.userRole} · dashboard`
+                          : "Public contact form"}
                       </p>
                     </div>
                     <StatusBadge status={ticket.status} />

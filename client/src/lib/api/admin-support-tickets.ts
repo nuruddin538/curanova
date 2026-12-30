@@ -18,6 +18,8 @@ export interface AdminSupportTicket {
   message: string;
   status: AdminSupportTicketStatus;
   userId?: AdminSupportTicketUser | string | null;
+  userRole?: "patient" | "doctor" | "operator" | "admin";
+  source?: "contact_page" | "dashboard";
   createdAt: string;
   updatedAt: string;
 }

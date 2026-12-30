@@ -18,6 +18,7 @@ import {
   AlertCircle,
   ClipboardList,
   TrendingUp,
+  LifeBuoy,
 } from "lucide-react";
 
 import {
@@ -223,6 +224,14 @@ export default function OperatorDashboardPage() {
         </div>
 
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <Link
+            href="/dashboard/support"
+            className="inline-flex w-fit items-center justify-center gap-2 rounded-xl border border-teal-200 bg-white px-4 py-2.5 text-sm font-semibold text-teal-700 shadow-sm transition hover:bg-teal-50"
+          >
+            <LifeBuoy className="h-4 w-4" />
+            Support
+          </Link>
+
           <Link
             href="/"
             className="inline-flex w-fit items-center justify-center gap-2 rounded-xl border border-teal-200 bg-white px-4 py-2.5 text-sm font-semibold text-teal-700 shadow-sm transition hover:bg-teal-50"

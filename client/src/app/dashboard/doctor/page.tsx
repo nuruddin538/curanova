@@ -16,6 +16,7 @@ import {
   Users,
   AlertCircle,
   ArrowUpRight,
+  LifeBuoy,
 } from "lucide-react";
 
 import {
@@ -287,6 +288,14 @@ export default function DoctorDashboardPage() {
             >
               <Home className="h-4 w-4" />
               Home
+            </Link>
+
+            <Link
+              href="/dashboard/support"
+              className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-50"
+            >
+              <LifeBuoy className="h-4 w-4" />
+              Support
             </Link>
 
             <Link

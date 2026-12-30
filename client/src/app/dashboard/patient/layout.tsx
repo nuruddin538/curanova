@@ -11,6 +11,7 @@ import {
   Sparkles,
   BriefcaseBusiness,
   Heart,
+  LifeBuoy,
 } from "lucide-react";
 
 const navigation = [
@@ -43,6 +44,11 @@ const navigation = [
     label: "Payments",
     href: "/dashboard/patient/payments",
     icon: CreditCard,
+  },
+  {
+    label: "Support",
+    href: "/dashboard/support",
+    icon: LifeBuoy,
   },
 ];
 
