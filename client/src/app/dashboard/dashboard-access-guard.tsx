@@ -19,6 +19,8 @@ const dashboardRoutes: Record<string, string> = {
   patient: "/dashboard/patient",
 };
 
+const SUPPORT_ALLOWED_ROLES = ["patient", "doctor", "operator"] as const;
+
 function DashboardAccessGuardContent({ children }: DashboardAccessGuardProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -30,18 +32,25 @@ function DashboardAccessGuardContent({ children }: DashboardAccessGuardProps) {
   const isAuthReady = !isPending && !isLoading;
   const isDashboardRoot =
     pathname === "/dashboard" || pathname === "/dashboard/";
-  const requestedRole = isDashboardRoot ? null : pathname.split("/")[2];
+  const isSharedSupportRoute =
+    pathname === "/dashboard/support" ||
+    pathname.startsWith("/dashboard/support/");
+  const requestedRole =
+    isDashboardRoot || isSharedSupportRoute ? null : pathname.split("/")[2];
   const isValidDashboard =
     isDashboardRoot ||
+    isSharedSupportRoute ||
     Boolean(requestedRole && Object.hasOwn(dashboardRoutes, requestedRole));
 
   const hasAccess = Boolean(
     isAuthReady &&
       isAuthenticated &&
       user &&
-      !isDashboardRoot &&
-      requestedRole &&
-      user.role === requestedRole
+      (isSharedSupportRoute
+        ? SUPPORT_ALLOWED_ROLES.includes(
+            user.role as (typeof SUPPORT_ALLOWED_ROLES)[number]
+          )
+        : !isDashboardRoot && requestedRole && user.role === requestedRole)
   );
 
   useEffect(() => {
@@ -61,9 +70,20 @@ function DashboardAccessGuardContent({ children }: DashboardAccessGuardProps) {
       return;
     }
 
-    // /dashboard is a role-aware entry point, not a role-specific dashboard.
     if (isDashboardRoot) {
       router.replace(userDashboard);
+      return;
+    }
+
+    if (isSharedSupportRoute) {
+      if (
+        !SUPPORT_ALLOWED_ROLES.includes(
+          user.role as (typeof SUPPORT_ALLOWED_ROLES)[number]
+        )
+      ) {
+        toast.error("Your account cannot access dashboard support.");
+        router.replace(userDashboard);
+      }
       return;
     }
 
@@ -79,17 +99,15 @@ function DashboardAccessGuardContent({ children }: DashboardAccessGuardProps) {
     user,
     requestedRole,
     isDashboardRoot,
+    isSharedSupportRoute,
     pathname,
     router,
   ]);
 
   const handleRetry = async () => {
     const updatedUser = await refreshUser();
-    if (updatedUser) {
-      toast.success("Account verification successful.");
-    } else {
-      toast.error("Unable to verify your account. Please try again.");
-    }
+    if (updatedUser) toast.success("Account verification successful.");
+    else toast.error("Unable to verify your account. Please try again.");
   };
 
   if (!isValidDashboard) {
@@ -137,8 +155,7 @@ function DashboardAccessGuardContent({ children }: DashboardAccessGuardProps) {
             onClick={handleRetry}
             className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
           >
-            <RefreshCw size={16} />
-            Retry verification
+            <RefreshCw size={16} /> Retry verification
           </button>
         </div>
       </div>
