@@ -19,35 +19,29 @@ const dashboardRoutes: Record<string, string> = {
   patient: "/dashboard/patient",
 };
 
-const SUPPORT_ALLOWED_ROLES = ["patient", "doctor", "operator"] as const;
-
 function DashboardAccessGuardContent({ children }: DashboardAccessGuardProps) {
   const router = useRouter();
   const pathname = usePathname();
-
   const { data: session, isPending } = useSession();
   const { user, isLoading, error, refreshUser } = useAuth();
 
   const sessionUserId = session?.user?.id;
   const isAuthenticated = Boolean(sessionUserId);
   const isAuthReady = !isPending && !isLoading;
-
-  const pathParts = pathname.split("/").filter(Boolean);
-  const requestedRole = pathParts[1] ?? "";
-  const isSharedSupportRoute =
-    pathParts[0] === "dashboard" && pathParts[1] === "support";
+  const isDashboardRoot =
+    pathname === "/dashboard" || pathname === "/dashboard/";
+  const requestedRole = isDashboardRoot ? null : pathname.split("/")[2];
   const isValidDashboard =
-    isSharedSupportRoute || Object.hasOwn(dashboardRoutes, requestedRole);
-
-  const canAccessSupport = Boolean(
-    user && SUPPORT_ALLOWED_ROLES.some((role) => role === user.role)
-  );
+    isDashboardRoot ||
+    Boolean(requestedRole && Object.hasOwn(dashboardRoutes, requestedRole));
 
   const hasAccess = Boolean(
     isAuthReady &&
       isAuthenticated &&
       user &&
-      (isSharedSupportRoute ? canAccessSupport : user.role === requestedRole)
+      !isDashboardRoot &&
+      requestedRole &&
+      user.role === requestedRole
   );
 
   useEffect(() => {
@@ -67,13 +61,9 @@ function DashboardAccessGuardContent({ children }: DashboardAccessGuardProps) {
       return;
     }
 
-    if (isSharedSupportRoute) {
-      if (!canAccessSupport) {
-        toast.error(
-          "Your account is not authorized to create support tickets."
-        );
-        router.replace(userDashboard);
-      }
+    // /dashboard is a role-aware entry point, not a role-specific dashboard.
+    if (isDashboardRoot) {
+      router.replace(userDashboard);
       return;
     }
 
@@ -88,15 +78,13 @@ function DashboardAccessGuardContent({ children }: DashboardAccessGuardProps) {
     error,
     user,
     requestedRole,
+    isDashboardRoot,
     pathname,
     router,
-    isSharedSupportRoute,
-    canAccessSupport,
   ]);
 
   const handleRetry = async () => {
     const updatedUser = await refreshUser();
-
     if (updatedUser) {
       toast.success("Account verification successful.");
     } else {
@@ -120,12 +108,14 @@ function DashboardAccessGuardContent({ children }: DashboardAccessGuardProps) {
     );
   }
 
-  if (isPending || isLoading) {
+  if (isPending || isLoading || isDashboardRoot) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
         <Loader2 className="size-9 animate-spin text-emerald-600" />
         <p className="text-sm font-medium text-slate-600">
-          Verifying your account permissions...
+          {isDashboardRoot
+            ? "Opening your dashboard..."
+            : "Verifying your account permissions..."}
         </p>
       </div>
     );
