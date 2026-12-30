@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -7,7 +8,7 @@ import AdminAuditLogManagementClient from "@/components/dashboard/admin/admin-au
 
 export const instant = false;
 
-export default async function AdminAuditLogsPage() {
+async function AdminAuditLogsContent() {
   const session = await auth.api.getSession({
     headers: await headers(),
   });
@@ -20,7 +21,7 @@ export default async function AdminAuditLogsPage() {
     role?: string;
   };
 
-  if (user.role !== "admin") {
+  if (user.role?.toLowerCase() !== "admin") {
     redirect("/dashboard");
   }
 
@@ -28,5 +29,20 @@ export default async function AdminAuditLogsPage() {
     <AdminDashboardShell>
       <AdminAuditLogManagementClient />
     </AdminDashboardShell>
+  );
+}
+
+export default function AdminAuditLogsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[60vh] items-center justify-center">
+          <div className="size-8 animate-spin rounded-full border-2 border-teal-700 border-t-transparent" />
+          <span className="sr-only">Loading audit logs...</span>
+        </div>
+      }
+    >
+      <AdminAuditLogsContent />
+    </Suspense>
   );
 }
