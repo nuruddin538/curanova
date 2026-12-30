@@ -27,6 +27,7 @@ import adminDepartmentRoutes from "./admin-department.routes.js";
 import adminAppointmentRoutes from "./admin-appointment.routes.js";
 import adminSupportTicketRoutes from "./admin-support-ticket.routes.js";
 import adminAuditLogRoutes from "./admin-audit-log.routes.js";
+import { auditAdminMutations } from "../middlewares/admin-audit.middleware.js";
 import adminSettingRoutes from "./admin-setting.routes.js";
 import publicSettingRoutes from "./public-setting.routes.js";
 import appointmentRoutes from "../modules/appointments/appointment.route.js";
@@ -125,7 +126,12 @@ router.use("/payments", paymentRoutes);
 // Admin Routes
 // ============================================
 
-router.use("/admin", authenticate, authorize(USER_ROLES.ADMIN));
+router.use(
+  "/admin",
+  authenticate,
+  authorize(USER_ROLES.ADMIN),
+  auditAdminMutations
+);
 
 router.use("/admin/doctors", adminDoctorRoutes);
 router.use("/admin", adminOverviewRoutes);

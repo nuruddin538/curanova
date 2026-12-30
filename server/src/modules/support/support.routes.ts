@@ -1,10 +1,11 @@
 import { Router } from "express";
 
-import { createSupportTicket } from "./support.controller.js";
+import { authenticate } from "../../middlewares/auth.middleware.js";
+import { createDashboardSupportTicket } from "./support.controller.js";
 
 const router = Router();
 
-// Public contact form submission
-router.post("/tickets", createSupportTicket);
+// Logged-in patients, doctors and operators submit tickets from their dashboard.
+router.post("/tickets", authenticate, createDashboardSupportTicket);
 
 export default router;

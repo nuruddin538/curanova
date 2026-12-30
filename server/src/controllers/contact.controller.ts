@@ -27,6 +27,7 @@ export const createSupportTicket: RequestHandler = async (req, res, next) => {
       subject,
       message,
       status: "open",
+      source: "contact_page",
     });
 
     // Ensure ticket was created successfully.

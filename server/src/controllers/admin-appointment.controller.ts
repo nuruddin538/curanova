@@ -376,6 +376,14 @@ export const updateAdminAppointmentStatus: RequestHandler = async (
           action: "APPOINTMENT_STATUS_UPDATED",
           actorId: new Types.ObjectId(admin.profileId),
           actorEmail: admin.email,
+          // Keep the canonical fields consumed by the Audit Logs page.
+          entityType: "appointment",
+          entityId: appointment._id,
+          entityName: appointment.bookingReference,
+          before: { status: currentStatus },
+          after: { status: nextStatus },
+          reason: normalizedReason || undefined,
+          // Retain legacy fields for compatibility with older audit consumers.
           targetType: "appointment",
           targetId: appointment._id,
           metadata: {

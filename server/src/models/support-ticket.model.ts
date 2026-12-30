@@ -13,6 +13,8 @@ export interface ISupportTicket {
   message: string;
   status: SupportTicketStatus;
   userId?: Types.ObjectId;
+  userRole?: "patient" | "doctor" | "operator" | "admin";
+  source?: "contact_page" | "dashboard";
   createdAt: Date;
   updatedAt: Date;
 }
@@ -53,6 +55,19 @@ const supportTicketSchema = new Schema<ISupportTicket>(
       enum: ["open", "in-progress", "resolved", "closed"],
       default: "open",
       index: true,
+    },
+
+    userRole: {
+      type: String,
+      enum: ["patient", "doctor", "operator", "admin"],
+      required: false,
+      index: true,
+    },
+
+    source: {
+      type: String,
+      enum: ["contact_page", "dashboard"],
+      default: "contact_page",
     },
 
     userId: {
