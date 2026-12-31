@@ -230,7 +230,7 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="mt-14 rounded-2xl border border-amber-200/80 bg-amber-50/70 p-5 sm:p-6">
+        <div className="curanova-health-disclaimer mt-14 rounded-2xl border border-amber-200/80 bg-amber-50/70 p-5 sm:p-6">
           <div className="flex items-start gap-3">
             <ShieldCheck size={21} className="mt-0.5 shrink-0 text-amber-700" />
 

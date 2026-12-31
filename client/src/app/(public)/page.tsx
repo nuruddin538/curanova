@@ -208,7 +208,7 @@ export default function HomePage() {
                   ease: "easeInOut",
                 }}
               />
-              <div className="relative overflow-hidden rounded-[2.2rem] border border-white/90 bg-gradient-to-br from-emerald-100 via-[#effbf7] to-white p-7 shadow-[0_35px_90px_-38px_rgba(6,78,59,0.3)] sm:p-10">
+              <div className="curanova-hero-visual-panel relative overflow-hidden rounded-[2.2rem] border border-white/90 bg-gradient-to-br from-emerald-100 via-[#effbf7] to-white p-7 shadow-[0_35px_90px_-38px_rgba(6,78,59,0.3)] sm:p-10">
                 <motion.div
                   aria-hidden="true"
                   className="absolute -right-16 -top-20 h-64 w-64 rounded-full border border-white/70"

@@ -392,3 +392,310 @@ html.dark {
 .dark .dark\:text-white {
   color: #ffffff;
 }
+
+/* --------------------------------------------------------------------------
+   CuraNova dark-mode contrast fixes for the actual application palette
+   These rules target the custom HEX utility classes used by the app.
+   Light mode is intentionally untouched.
+--------------------------------------------------------------------------- */
+
+/* Custom dark-green text shades used by cards, dashboards and labels. */
+.dark [class~="text-[#073B3A]"],
+.dark [class~="text-[#173E37]"],
+.dark [class~="text-[#294A43]"],
+.dark [class~="text-[#526B61]"],
+.dark [class~="text-[#355B50]"],
+.dark [class~="text-[#183D36]"],
+.dark [class~="text-[#123D37]"],
+.dark [class~="text-[#24584B]"],
+.dark [class~="text-[#477268]"],
+.dark [class~="text-[#6B8177]"],
+.dark [class~="text-[#71827D]"],
+.dark [class~="text-[#71857B]"],
+.dark [class~="text-[#7A8D85]"],
+.dark [class~="text-[#789087]"],
+.dark [class~="text-[#78938A]"],
+.dark [class~="text-[#82958D]"],
+.dark [class~="text-[#91A39B]"],
+.dark [class~="text-[#91A29A]"],
+.dark [class~="text-[#9AACA4]"],
+.dark [class~="text-[#9AA9A3]"],
+.dark [class~="text-[#9BB6A9]"],
+.dark [class~="text-[#A0AEA8]"],
+.dark [class~="text-[#08796D]"],
+.dark [class~="text-[#08776A]"],
+.dark [class~="text-[#0B806C]"],
+.dark [class~="text-[#0B9480]"],
+.dark [class~="text-[#075B53]"],
+.dark [class~="hover:text-[#08796D]"],
+.dark [class~="hover:text-[#08776A]"],
+.dark [class~="hover:text-[#075B53]"],
+.dark [class~="hover:text-[#064E48]"] {
+  color: #b9dcd1 !important;
+}
+
+.dark [class~="text-[#5265C7]"] {
+  color: #aab8ff !important;
+}
+.dark [class~="text-[#D58A31]"],
+.dark [class~="text-[#B7791F]"],
+.dark [class~="text-[#8A641D]"],
+.dark [class~="text-[#9B7A3E]"] {
+  color: #f3cc79 !important;
+}
+.dark [class~="text-[#C45C79]"] {
+  color: #f2a0aa !important;
+}
+.dark [class~="text-[#82A99A]"] {
+  color: #a8cfc0 !important;
+}
+
+/* Placeholder HEX text is deliberately muted, but must remain readable. */
+.dark [class~="placeholder:text-[#A0B1AA]"]::placeholder {
+  color: #91aaa1 !important;
+  opacity: 1;
+}
+
+/* Pale custom surfaces used in the light theme become dark green surfaces. */
+.dark [class~="bg-[#F2F7F5]"],
+.dark [class~="bg-[#FAFCFB]"],
+.dark [class~="bg-[#F6FAF8]"],
+.dark [class~="bg-[#f7faf9]"],
+.dark [class~="bg-[#f7faf8]"],
+.dark [class~="bg-[#f8faf9]"],
+.dark [class~="bg-[#f5f9f7]"],
+.dark [class~="bg-[#edf5f1]"],
+.dark [class~="bg-[#F8FAF9]"],
+.dark [class~="bg-[#F3F8F6]"],
+.dark [class~="bg-[#FBFDFC]"],
+.dark [class~="bg-[#F7FBF9]"],
+.dark [class~="bg-[#f4faf7]"],
+.dark [class~="bg-[#F8FBF9]"],
+.dark [class~="bg-[#f3faf7]"],
+.dark [class~="bg-[#f6faf8]"],
+.dark [class~="bg-[#e8f3ed]"],
+.dark [class~="bg-[#e5f3ed]"],
+.dark [class~="bg-[#E5ECE8]"],
+.dark [class~="bg-[#E4ECE7]"],
+.dark [class~="bg-[#EEF2FF]"] {
+  background-color: #142b28 !important;
+}
+
+.dark [class~="bg-[#E8F7F0]"],
+.dark [class~="bg-[#D9F2E8]"],
+.dark [class~="bg-[#DDF2E8]"],
+.dark [class~="bg-[#EFF9F4]"],
+.dark [class~="bg-[#F0F8F4]"],
+.dark [class~="bg-[#B9F4D9]"],
+.dark [class~="bg-[#8EF0CF]"] {
+  background-color: #174338 !important;
+}
+
+.dark [class~="bg-[#FFF5E8]"],
+.dark [class~="bg-[#FFFAED]"] {
+  background-color: #3a2d16 !important;
+}
+.dark [class~="bg-[#FCEEF2]"] {
+  background-color: #3b2025 !important;
+}
+
+/* Match hover surfaces to the dark cards instead of flashing pale colors. */
+.dark [class~="hover:bg-[#F2F7F5]"]:hover,
+.dark [class~="hover:bg-[#FAFCFB]"]:hover,
+.dark [class~="hover:bg-[#F8FCFA]"]:hover,
+.dark [class~="hover:bg-[#F7FBF9]"]:hover,
+.dark [class~="hover:bg-[#F6FAF8]"]:hover {
+  background-color: #1b3933 !important;
+}
+.dark [class~="hover:bg-[#D9F0E6]"]:hover,
+.dark [class~="hover:bg-[#DDF2E8]"]:hover {
+  background-color: #19483d !important;
+}
+
+/* Custom light borders are darkened while focus borders retain brand green. */
+.dark [class~="border-[#DCEAE3]"],
+.dark [class~="border-[#DCE8E3]"],
+.dark [class~="border-[#E1ECE6]"],
+.dark [class~="border-[#D7E5DE]"],
+.dark [class~="border-[#E4ECE7]"],
+.dark [class~="border-[#EDF2EF]"],
+.dark [class~="border-[#EAF0ED]"],
+.dark [class~="border-[#B9DCD0]"],
+.dark [class~="border-[#C8DAD2]"],
+.dark [class~="border-[#CFE1D8]"],
+.dark [class~="border-[#E8F0EB]"] {
+  border-color: #29443e !important;
+}
+.dark [class~="border-[#F1E2BD]"] {
+  border-color: #66502a !important;
+}
+.dark [class~="border-[#9AE8CC]/25"],
+.dark [class~="border-[#9AE8CC]/30"] {
+  border-color: rgb(154 232 204 / 28%) !important;
+}
+
+/* Less common pastel Tailwind surfaces and colored text in this source tree. */
+.dark .bg-orange-50,
+.dark .bg-sky-50,
+.dark .bg-purple-100,
+.dark .bg-indigo-100,
+.dark .bg-blue-100,
+.dark .bg-orange-100 {
+  background-color: #142e32 !important;
+}
+.dark .hover\:bg-orange-50:hover,
+.dark .hover\:bg-sky-50:hover,
+.dark .hover\:bg-purple-100:hover,
+.dark .hover\:bg-indigo-100:hover,
+.dark .hover\:bg-blue-100:hover {
+  background-color: #1b3933 !important;
+}
+.dark .text-orange-700,
+.dark .text-orange-800,
+.dark .text-orange-900 {
+  color: #f3bd83 !important;
+}
+.dark .text-sky-700,
+.dark .text-sky-800,
+.dark .text-sky-900 {
+  color: #8bc9f0 !important;
+}
+.dark .text-indigo-600,
+.dark .text-indigo-700,
+.dark .text-indigo-800,
+.dark .text-indigo-900,
+.dark .text-purple-800 {
+  color: #b7baff !important;
+}
+
+/* Hover text utilities also need readable dark-mode colors. */
+.dark .hover\:text-emerald-950:hover,
+.dark .hover\:text-emerald-900:hover,
+.dark .hover\:text-emerald-800:hover,
+.dark .hover\:text-emerald-700:hover,
+.dark .hover\:text-emerald-600:hover,
+.dark .hover\:text-teal-800:hover,
+.dark .hover\:text-teal-700:hover,
+.dark .hover\:text-blue-800:hover,
+.dark .hover\:text-blue-700:hover,
+.dark .hover\:text-indigo-700:hover,
+.dark .hover\:text-rose-700:hover,
+.dark .hover\:text-red-600:hover,
+.dark .hover\:text-slate-950:hover,
+.dark .hover\:text-slate-900:hover {
+  color: #b9dcd1 !important;
+}
+
+/* Native select menus and autofill remain legible in dark mode. */
+.dark input,
+.dark textarea,
+.dark select {
+  color-scheme: dark;
+}
+.dark input:-webkit-autofill,
+.dark textarea:-webkit-autofill,
+.dark select:-webkit-autofill {
+  -webkit-text-fill-color: #e5f2ef;
+  box-shadow: 0 0 0 1000px #102522 inset;
+  transition: background-color 9999s ease-out 0s;
+}
+
+/* --------------------------------------------------------------------------
+   Final dark-mode text clarity pass
+   Keep the existing layout, spacing, font sizes and component styling intact.
+   Replace low-opacity foreground utilities with solid, readable theme colors.
+--------------------------------------------------------------------------- */
+.dark .text-emerald-100\/60,
+.dark .text-emerald-100\/75,
+.dark .text-emerald-100\/80,
+.dark .text-emerald-50\/75,
+.dark .text-emerald-50\/80,
+.dark .text-emerald-50\/85,
+.dark .text-emerald-50\/90,
+.dark .text-teal-50\/90 {
+  color: #c3eee0 !important;
+  opacity: 1 !important;
+}
+.dark .text-white\/90 {
+  color: #ffffff !important;
+  opacity: 1 !important;
+}
+.dark .text-red-700\/70,
+.dark .text-red-800\/80 {
+  color: #ffb4b4 !important;
+  opacity: 1 !important;
+}
+.dark .text-foreground\/60 {
+  color: #c2d8d1 !important;
+  opacity: 1 !important;
+}
+
+/* Ensure small secondary labels remain crisp without changing their size. */
+.dark .text-xs.text-slate-400,
+.dark .text-xs.text-slate-500,
+.dark .text-xs.text-gray-400,
+.dark .text-xs.text-gray-500,
+.dark .text-sm.text-slate-500,
+.dark .text-sm.text-slate-600,
+.dark .text-sm.text-gray-500,
+.dark .text-sm.text-gray-600 {
+  color: #b7ccc5 !important;
+  font-weight: 500;
+}
+
+/* Avoid reduced opacity making disabled/help/status text hard to read. */
+.dark :where(p, span, small, label).text-muted-foreground {
+  color: #b7ccc5;
+}
+
+/* --------------------------------------------------------------------------
+   Targeted fixes for the two low-contrast areas confirmed in the screenshots.
+   Keep the existing layout, spacing, type scale and light-mode appearance.
+--------------------------------------------------------------------------- */
+
+/* The hero illustration is intentionally a light card in both themes. The
+   global dark-mode text remapping made its slate text pale on the white card. */
+.dark .curanova-hero-visual-panel {
+  color: #173e37;
+}
+.dark .curanova-hero-visual-panel .text-slate-950,
+.dark .curanova-hero-visual-panel .text-slate-900,
+.dark .curanova-hero-visual-panel .text-slate-800 {
+  color: #173e37 !important;
+}
+.dark .curanova-hero-visual-panel .text-slate-700,
+.dark .curanova-hero-visual-panel .text-slate-600 {
+  color: #385b51 !important;
+}
+.dark .curanova-hero-visual-panel .text-slate-500,
+.dark .curanova-hero-visual-panel .text-slate-400 {
+  color: #55766b !important;
+}
+.dark .curanova-hero-visual-panel .text-emerald-900,
+.dark .curanova-hero-visual-panel .text-emerald-800,
+.dark .curanova-hero-visual-panel .text-emerald-700 {
+  color: #08796d !important;
+}
+
+/* The disclaimer uses a pale amber surface. Keep that surface and restore a
+   dark readable ink color instead of applying pale dark-mode body text to it. */
+.dark .curanova-health-disclaimer {
+  background-color: #e9e8d9 !important;
+  border-color: #c9bd83 !important;
+  color: #263d36 !important;
+}
+.dark .curanova-health-disclaimer h3,
+.dark .curanova-health-disclaimer .text-slate-950,
+.dark .curanova-health-disclaimer .text-slate-900 {
+  color: #173e37 !important;
+}
+.dark .curanova-health-disclaimer p,
+.dark .curanova-health-disclaimer .text-slate-700,
+.dark .curanova-health-disclaimer .text-slate-600,
+.dark .curanova-health-disclaimer .text-slate-500 {
+  color: #344f46 !important;
+  opacity: 1 !important;
+}
+.dark .curanova-health-disclaimer svg {
+  color: #8a641d !important;
+}
